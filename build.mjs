@@ -9,7 +9,7 @@ await cp('public', dist, {recursive: true});
 for (const file of ['tops.jpg', 'bottoms.jpg', 'headwear.jpg', 'outerwear.jpg']) {
   await cp(file, join(dist, 'images', file));
 }
-for (const file of ['src.js', 'style.css', 'pages.js']) await cp(file, join(dist, file));
+for (const file of ['src.js', 'style.css', 'pages.js', 'tide.js']) await cp(file, join(dist, file));
 await writeFile(join(dist, 'catalog.js'), `export default ${JSON.stringify(catalog)};\n`);
 
 const {shell, home, shop, about, contact, product, gearBackdrop} = await import('./dist/pages.js');

@@ -7,3 +7,7 @@ Run `npm run dev` for the local storefront or `npm run build` for the production
 See [SOURCE-NOTES.md](SOURCE-NOTES.md) for the official source URLs and [IMAGE-MAP.md](IMAGE-MAP.md) for photography assignments.
 
 Include each product’s Shopify `publishedAt` value in the catalog snapshot. The New Products section appears when a listed item was published in the last 30 days. Featured handles are selected in `pages.js`.
+
+## Harbor tide
+
+The Home waterline reads NOAA CO-OPS New Bedford Harbor station 8447636 directly. Gauge observations refresh every six minutes while Home is visible. Readings older than 24 minutes are replaced by an explicitly labeled estimate interpolated between NOAA's predicted highs and lows. Without current data or valid predictions, the effect stays hidden. The crest height is a visual scale, not a representation of flood depth. Level values are shown in feet relative to MLLW, and times use America/New_York.

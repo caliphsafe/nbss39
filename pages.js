@@ -61,11 +61,24 @@ const carouselControls = label => `<div class="hero-control" hidden>
 </div>`;
 const featuredProducts = catalog.filter(p => featuredHandles.has(p.handle));
 
+const waterline = `<div class="tide-window" aria-hidden="true"><div class="tide-water">
+  <svg class="tide-swell" viewBox="0 0 1440 84" preserveAspectRatio="none">
+    <path d="M0 44Q80 4 160 37T320 40T480 39T640 36Q680 28 720 44Q800 4 880 37T1040 40T1200 39T1360 36Q1400 28 1440 44V84H0Z"/>
+  </svg>
+  <svg class="tide-swell tide-swell-front" viewBox="0 0 1440 84" preserveAspectRatio="none">
+    <path d="M0 49Q85 19 180 48T360 45T540 50Q630 68 720 49Q805 19 900 48T1080 45T1260 50Q1350 68 1440 49V84H0Z"/>
+  </svg>
+  <div class="tide-depth"></div>
+</div></div>`;
+
 function hero({title, image, alt, label, description, action, carousel, product, feature}) {
   return `<section class="storefront-hero${product ? ' item-hero' : ''}${feature ? ' gear-hero' : ''}"
+    ${carousel === 'home' ? 'data-tide-hero' : ''}
     ${carousel ? `data-carousel="${carousel}" aria-label="${feature ? 'Featured gear' : 'New Bedford waterfront photos'}"` : ''}>
     <div class="hero-photo">${picture(image, alt, 'hero-image', true)}</div>
-    ${carousel === 'home' ? `<p class="hero-caption" data-photo-caption>${esc(alt)}</p>` : ''}
+    ${carousel === 'home' ? `${waterline}
+      <a href="#harbor-tide" class="hero-tide"><span class="signal"></span><span><strong>HARBOR TIDE</strong><small data-tide-value></small></span></a>
+      <p class="hero-caption" data-photo-caption>${esc(alt)}</p>` : ''}
     <div class="hero-chart">${mark('helm')}<span>NEW BEDFORD HARBOR<br>41°38′ N / 70°55′ W</span></div>
     ${feature ? `<a class="hero-product" data-product-image href="${feature.href}" aria-label="${esc(feature.alt)}">
       <img src="${feature.src}" alt="">
@@ -110,6 +123,15 @@ export function home() {
     action:['/about', 'Read our story'],
     carousel:'home'
   })}
+  <section class="harbor-tide" id="harbor-tide" data-tide-readout aria-label="New Bedford Harbor tide">
+    <div class="harbor-tide-station">${mark('waves')}<span>HARBOR TIDE<br><small>NEW BEDFORD, MA</small></span></div>
+    <div class="harbor-tide-data"><strong data-tide-level>New Bedford Harbor</strong><span data-tide-detail>The waterline follows the tide at the harbor.</span></div>
+    <div class="harbor-tide-links">
+      <span data-tide-next></span>
+      <a href="https://tidesandcurrents.noaa.gov/waterlevels.html?id=8447636">NOAA station 8447636</a>
+      <button type="button" data-tide-motion hidden>Pause wave motion</button>
+    </div>
+  </section>
   <section class="section home-story">
     <div><p class="eyebrow">New Bedford, Massachusetts</p>
       <h2>Three generations on Front Street.</h2>

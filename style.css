@@ -246,3 +246,89 @@ footer { padding: 48px var(--gutter) 20px; color: white; background: var(--dark)
 @media (prefers-reduced-motion: reduce) {
   .atlas-item .photo, .product-image img { transition: none; }
 }
+
+/* NOAA sets the waterline; only the surface ripples move between readings. */
+.tide-window {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .65s ease;
+}
+[data-tide-ready] .tide-window { opacity: 1; }
+.tide-water {
+  position: absolute;
+  inset: calc(100% - var(--water-coverage, 11%)) 0 0;
+  transition: top 1.4s ease;
+}
+.tide-swell {
+  position: absolute;
+  top: -32px;
+  left: 0;
+  width: 200%;
+  height: 64px;
+  fill: #d9dee251;
+  animation: harbor-swell 18s linear infinite;
+}
+.tide-swell-front { top: -22px; fill: #223963b8; animation-duration: 27s; animation-direction: reverse; }
+.tide-depth {
+  position: absolute;
+  inset: 31px 0 0;
+  background:
+    repeating-linear-gradient(172deg, transparent 0 24px, #d9dee211 25px 27px, transparent 29px 47px),
+    linear-gradient(180deg, #223963b8, #101d2de8 94%);
+}
+@keyframes harbor-swell { to { transform: translateX(-50%); } }
+.tide-motion-paused .tide-swell { animation-play-state: paused; }
+.hero-tide {
+  grid-area: 1 / 1;
+  z-index: 2;
+  align-self: start;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 18px 18px 0 0;
+  padding: 8px 11px;
+  color: var(--paper);
+  background: var(--dark);
+  border: 1px solid #ffffff60;
+  font: 10px/1.45 var(--mono);
+}
+.hero-tide strong, .hero-tide small { display: block; font: inherit; }
+.hero-tide strong { letter-spacing: .08em; }
+.hero-tide small:empty { display: none; }
+.hero-tide:hover { border-color: var(--red); }
+.harbor-tide {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 88px;
+  align-items: center;
+  gap: 12px clamp(14px, 3vw, 44px);
+  margin: 0 var(--gutter);
+  padding: 13px clamp(12px, 2vw, 24px);
+  background: var(--dark);
+  border-top: 3px solid var(--red);
+  color: var(--paper);
+}
+.harbor-tide-station { display: flex; align-items: center; gap: 10px; font: 700 12px/1.4 var(--mono); }
+.harbor-tide-station .marine-mark { width: 32px; height: 32px; padding: 5px; background: var(--red); }
+.harbor-tide-station small { color: var(--grey); font: 10px var(--mono); }
+.harbor-tide-data { display: grid; gap: 2px; min-width: 0; }
+.harbor-tide-data strong { font-size: 17px; font-weight: 800; }
+.harbor-tide-data span, .harbor-tide-links { color: var(--grey); font: 11px/1.5 var(--mono); }
+.harbor-tide-links { display: grid; justify-items: start; gap: 2px; }
+.harbor-tide-links a, .harbor-tide-links button { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.harbor-tide-links button { border: 0; padding: 0; background: transparent; font: inherit; }
+.harbor-tide-links span:empty { display: none; }
+
+@media (max-width: 700px) {
+  .hero-tide { margin: 48px 0 0 7%; justify-self: start; padding: 4px 6px; font-size: 9px; }
+  .harbor-tide { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 110px; }
+  .harbor-tide-links { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 113px), 1fr)); gap: 4px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tide-window, .tide-water { transition: none; }
+}

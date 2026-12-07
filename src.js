@@ -1,3 +1,4 @@
+import {mountHarborTide} from './tide.js';
 import {gearSlides, homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
@@ -161,3 +162,5 @@ contactForm?.addEventListener('submit', event => {
   const body = [fields.get('message'), '', fields.get('email'), fields.get('phone')].join('\n');
   location.href = `mailto:help@nbshipsupply.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
+
+mountHarborTide();
