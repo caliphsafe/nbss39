@@ -69,14 +69,32 @@ const carouselControls = label => `<div class="hero-control" hidden>
 </div>`;
 const featuredProducts = catalog.filter(p => featuredHandles.has(p.handle));
 
+// The highlights get wider toward the foreground, like reflections on harbor water.
+const waterGlints = Array.from({length: 60}, (_, i) => {
+  const row = Math.floor(i / 10);
+  const x = (i * 73 + row * 41) % 700;
+  const y = 12 + row ** 1.58 * 18 + (i * 7 % 11);
+  const length = 14 + row * 9 + i * 17 % 47;
+  return `<path d="M${x} ${y}q${length * .23} -${2 + row} ${length * .48} 0t${length * .52} 0" opacity="${.25 + i % 5 * .13}"/>`;
+}).join('');
+const waterCrest = 'M0 25 C32 25 43 21 68 22S107 30 144 28s42-12 79-10 47 13 88 11 51-13 90-9 42 11 70 10 51-13 88-11 45 12 83 10 48-4 78-4';
+
 const waterline = `<div class="tide-window" data-tide-background aria-hidden="true"><div class="tide-water">
   <svg class="tide-swell" viewBox="0 0 1440 84" preserveAspectRatio="none">
-    <path d="M0 44Q80 4 160 37T320 40T480 39T640 36Q680 28 720 44Q800 4 880 37T1040 40T1200 39T1360 36Q1400 28 1440 44V84H0Z"/>
+    <defs><path id="tide-crest" d="${waterCrest}V84H0Z"/></defs>
+    <use href="#tide-crest"/><use href="#tide-crest" x="720"/>
   </svg>
   <svg class="tide-swell tide-swell-front" viewBox="0 0 1440 84" preserveAspectRatio="none">
-    <path d="M0 49Q85 19 180 48T360 45T540 50Q630 68 720 49Q805 19 900 48T1080 45T1260 50Q1350 68 1440 49V84H0Z"/>
+    <defs><path id="tide-surface" d="${waterCrest}"/></defs>
+    <use href="#tide-crest"/><use href="#tide-crest" x="720"/>
+    <g class="tide-crest-light"><use href="#tide-surface"/><use href="#tide-surface" x="720"/></g>
   </svg>
-  <div class="tide-depth"></div>
+  <div class="tide-depth">
+    <svg class="tide-reflections" viewBox="0 0 1440 265" preserveAspectRatio="none">
+      <defs><g id="tide-glints">${waterGlints}</g></defs>
+      <use href="#tide-glints"/><use href="#tide-glints" x="720"/>
+    </svg>
+  </div>
 </div></div>`;
 
 function hero({title, image, alt, label, description, action, carousel, product, feature}) {
