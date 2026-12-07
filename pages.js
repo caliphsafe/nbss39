@@ -15,16 +15,26 @@ const imagePath = id => `/images/2021_03_nbss_${id}.jpg`;
 const picture = (src, alt, cls = '', eager = false) =>
   `<div class="photo ${cls}"><img src="${src}" alt="${esc(alt)}" loading="${eager ? 'eager' : 'lazy'}"></div>`;
 const photo = (id, alt) => picture(imagePath(id), alt);
+const marineMarks = {
+  compass: 'M12 0l2.7 8.1L22 2l-5.9 7.5L24 12l-7.9 2.5L22 22l-7.3-6.1L12 24l-2.7-8.1L2 22l5.9-7.5L0 12l7.9-2.5L2 2l7.3 6.1zM12 9l-2.4 3L12 15l2.4-3z',
+  anchor: 'M12 0a4 4 0 0 1 2 7.46V9h5v3h-5v7.3a7.6 7.6 0 0 0 4.2-2.9L16 15l8-2-1 8-2.1-1.6C18.8 22.2 15.3 24 12 24s-6.8-1.8-8.9-4.6L1 21l-1-8 8 2-2.2 1.4A7.6 7.6 0 0 0 10 19.3V12H5V9h5V7.46A4 4 0 0 1 12 0zm0 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+  pennant: 'M2 1h3v22H2zm5 1 16 6-16 6V9l7-1-7-1z',
+  waves: 'M0 7c4 0 4-3 8-3s4 3 8 3 4-3 8-3v4c-4 0-4 3-8 3s-4-3-8-3-4 3-8 3zm0 9c4 0 4-3 8-3s4 3 8 3 4-3 8-3v4c-4 0-4 3-8 3s-4-3-8-3-4 3-8 3z'
+};
+const mark = name => `<svg class="marine-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="${marineMarks[name]}"/></svg>`;
+const captioned = (id, alt, title, detail, symbol = 'pennant') =>
+  `<figure class="chart-photo">${photo(id, alt)}
+    <figcaption>${mark(symbol)}<span><strong>${title}</strong><small>${detail}</small></span></figcaption>
+  </figure>`;
+
 export const homeSlides = [
   [2260, 'Fishing vessels docked in New Bedford Harbor, seen from above'],
-  [1642, 'Sunlight behind the rigging of docked fishing vessels'],
   [1926, 'Commercial fishing vessels tied up at the pier'],
   [1639, 'A view of the coastline and harbor from above'],
   [2044, 'A metal fishing dredge suspended over the wharf'],
   [1934, 'Fishing vessel and rigging seen from the dock'],
   [1632, 'New Bedford and its fishing fleet from above'],
   [2009, 'Lines and equipment on a fishing boat deck'],
-  [1006, 'The New Bedford Ship Supply sign seen from Front Street'],
   [1036, 'A steel shackle held up inside the chandlery'],
 ].map(([id, alt]) => ({src: imagePath(id), alt}));
 
@@ -45,6 +55,8 @@ function hero({title, image, alt, label, description, action, carousel, product,
   return `<section class="storefront-hero${product ? ' item-hero' : ''}${feature ? ' gear-hero' : ''}"
     ${carousel ? `data-carousel="${carousel}" aria-label="${feature ? 'Featured gear' : 'New Bedford waterfront photos'}"` : ''}>
     <div class="hero-photo">${picture(image, alt, 'hero-image', true)}</div>
+    ${carousel === 'home' ? `<p class="hero-caption" data-photo-caption>${esc(alt)}</p>` : ''}
+    <div class="hero-chart">${mark('compass')}<span>NEW BEDFORD HARBOR<br>41°38′ N / 70°55′ W</span></div>
     ${feature ? `<a class="hero-product" data-product-image href="${feature.href}" aria-label="${esc(feature.alt)}">
       <img src="${feature.src}" alt="">
     </a>` : ''}
@@ -94,19 +106,35 @@ export function home() {
       <p>Since 1939, the crews who fish out of New Bedford have counted on the shop at 108 Front Street. Some of the people behind the counter have spent more than 40 years outfitting the fleet.</p>
       <a class="text-link" href="/about">Read the New Bedford Ship Supply story</a>
     </div>
-    ${photo(1629, 'New Bedford’s Front Street waterfront at dusk')}
+    ${captioned(1629, 'New Bedford’s Front Street waterfront at dusk', 'Front Street at dusk', 'NEW BEDFORD, MASSACHUSETTS', 'anchor')}
   </section>
   <section class="section">
     <div class="section-head"><h2>Shop by category</h2><a class="text-link" href="/shop">Shop all gear</a></div>
     <div class="atlas-grid">${homeCollections.map(([category, id, alt], index) => `
       <a class="atlas-item atlas-${index}" href="${link(category)}#gear">
-        ${photo(id, alt)}<div class="atlas-label"><h3>${cats[category]}</h3><b aria-hidden="true">↗</b></div>
+        ${photo(id, alt)}<div class="atlas-label">${mark(['pennant','anchor','waves','compass','pennant'][index])}<h3>${cats[category]}</h3><b aria-hidden="true">↗</b></div>
       </a>`).join('')}
     </div>
   </section>
-  <section class="harbor-pair" aria-label="The New Bedford waterfront">
-    ${photo(2259, 'Panoramic view of the New Bedford waterfront')}
-    ${photo(2048, 'Working boats and equipment at a New Bedford boatyard')}
+  <section class="harbor-feature section">
+    <div class="harbor-copy">
+      <p class="eyebrow">${mark('waves')} The working waterfront</p>
+      <h2>Every trip starts here.</h2>
+      <p>From above, you can see how close Front Street is to the fleet. Down at the docks, it’s all lines, steel, and people getting a boat ready to leave. That’s the New Bedford waterfront our shop has served since 1939.</p>
+    </div>
+    ${captioned(2259, 'Panoramic view of the New Bedford waterfront', 'New Bedford Harbor', '41°38′ N / 70°55′ W', 'compass')}
+  </section>
+  <section class="section dock-notes">
+    <div class="section-head"><div><p class="eyebrow">${mark('pennant')} Around the harbor</p><h2>At the docks.</h2></div></div>
+    <div class="dock-grid">
+      ${captioned(2048, 'Working boats and equipment at a New Bedford boatyard', 'In the boatyard', 'WORKBOATS AND EQUIPMENT ASHORE', 'anchor')}
+      ${captioned(1642, 'Sunlight behind the rigging of docked fishing vessels', 'Sun through the rigging', 'FISHING VESSELS TIED UP IN PORT', 'waves')}
+    </div>
+  </section>
+  <section class="visit-band">
+    ${mark('anchor')}
+    <div><h2>Come down to Front Street.</h2><p>Find us near Pier 3 in New Bedford. Ring the bell when you get to 108 Front Street.</p></div>
+    <a class="button red" href="/contact">Plan your visit</a>
   </section>`;
 }
 
@@ -218,12 +246,12 @@ export function about() {
         <p>A boat getting ready to head out needs more than fuel. It needs enough rope, the right tools and gear, and food for the crew. A chandlery is the shop that helps bring all of that together. The name goes back to candle making, long before the job came to mean outfitting a ship.</p>
         <p>New Bedford Ship Supply has been doing that work on Front Street since 1939. Every trip starts at the dock, and what the crew takes with them matters once they’re out there.</p>
       </div>
-      ${photo(1001, 'New Bedford Ship Supply storefront on Front Street')}
+      ${captioned(1001, 'New Bedford Ship Supply storefront on Front Street', 'The chandlery', '108 FRONT STREET', 'anchor')}
     </section>
     <div class="history-gallery">
-      ${photo(2201, 'A framed archival photograph inside New Bedford Ship Supply')}
-      ${photo(2053, 'The wood-paneled office at New Bedford Ship Supply')}
-      ${photo(1305, 'New Bedford Ship Supply lettering on a truck door')}
+      ${captioned(2201, 'A framed archival photograph inside New Bedford Ship Supply', 'A look back', 'FROM THE SHOP WALL', 'pennant')}
+      ${captioned(2053, 'The wood-paneled office at New Bedford Ship Supply', 'Inside Ship Supply', 'FRONT STREET OFFICE', 'anchor')}
+      ${captioned(1305, 'New Bedford Ship Supply lettering on a truck door', 'The company truck', 'HAND-LETTERED DOOR', 'compass')}
     </div>
     <section class="history-chapter history-chapter-reverse">
       ${picture('/images/history-crew.jpg', 'A New Bedford Ship Supply cap hanging in a window')}
@@ -286,7 +314,7 @@ export function contact() {
         <h3>Call or email</h3>
         <a href="tel:+15089942961">(508) 994-2961</a>
         <a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a>
-        ${photo(1008, 'The ring-for-service sign next to the entrance')}
+        ${captioned(1006, 'The New Bedford Ship Supply storefront sign seen from street level', 'Look for the Ship Supply sign', '108 FRONT STREET', 'pennant')}
       </div>
       <form id="contact-form">
         <h2>Write to us</h2>

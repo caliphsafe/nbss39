@@ -21,6 +21,7 @@ document.querySelector('header').addEventListener('keydown', event => {
 for (const carousel of document.querySelectorAll('[data-carousel]')) {
   const isGear = carousel.dataset.carousel === 'gear';
   const slides = isGear ? gearSlides : homeSlides;
+  const caption = carousel.querySelector('[data-photo-caption]');
   const productImage = carousel.querySelector('[data-product-image]');
   const frame = productImage || carousel.querySelector('.hero-image');
   const controls = carousel.querySelector('.hero-control');
@@ -56,6 +57,7 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
       await incoming.decode();
       if (request !== pending) return;
       frame.replaceChildren(incoming);
+      if (caption) caption.textContent = slides[destination].alt;
       if (productImage) {
         const slide = slides[destination];
         productImage.href = slide.href;
