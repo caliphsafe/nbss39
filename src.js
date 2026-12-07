@@ -1,4 +1,4 @@
-import {hero, matchingProducts, results, shopLink, shopState} from './pages.js';
+import {homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
@@ -18,17 +18,78 @@ document.querySelector('header').addEventListener('keydown', event => {
   }
 });
 
-const campaign = document.querySelector('#hero');
-if (campaign) {
-  let slide = 0;
-  campaign.addEventListener('click', event => {
-    const control = event.target.closest('[data-slide]');
-    if (!control) return;
-    const direction = Number(control.dataset.slide);
-    slide = (slide + direction + 3) % 3;
-    campaign.innerHTML = hero(slide);
-    campaign.querySelector(`[data-slide="${direction}"]`).focus();
+const carousel = document.querySelector('#home-carousel');
+if (carousel) {
+  const frame = carousel.querySelector('.hero-image');
+  const controls = carousel.querySelector('.hero-control');
+  const playback = controls.querySelector('[data-play]');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let playing = !motion.matches;
+  let onscreen = true;
+  let hovered = false;
+  let focused = false;
+  let index = 0;
+  let pending = 0;
+  let timer;
+  let nextImage;
+
+  const load = index => {
+    const image = new Image();
+    Object.assign(image, homeSlides[index]);
+    return image;
+  };
+
+  function schedule() {
+    clearTimeout(timer);
+    if (playing && onscreen && !hovered && !focused && !document.hidden) {
+      timer = setTimeout(() => move(1), 5600);
+    }
+  }
+
+  async function move(direction) {
+    clearTimeout(timer);
+    const destination = (index + direction + homeSlides.length) % homeSlides.length;
+    const request = ++pending;
+    const incoming = direction === 1 && nextImage ? nextImage : load(destination);
+    try {
+      await incoming.decode();
+      if (request !== pending) return;
+      frame.replaceChildren(incoming);
+      incoming.animate([{opacity:.35}, {opacity:1}], motion.matches ? 0 : 380);
+      index = destination;
+      carousel.dataset.slideIndex = String(index);
+      nextImage = load((index + 1) % homeSlides.length);
+    } catch {
+      nextImage = null;
+    }
+    if (request === pending) schedule();
+  }
+
+  function setPlayback(enabled) {
+    playing = enabled;
+    playback.textContent = enabled ? 'Ⅱ' : '▶';
+    playback.setAttribute('aria-label', enabled ? 'Pause slideshow' : 'Play slideshow');
+    schedule();
+  }
+
+  controls.hidden = false;
+  controls.addEventListener('click', event => {
+    const step = event.target.closest('[data-slide]');
+    if (step) move(Number(step.dataset.slide));
+    if (event.target === playback) setPlayback(!playing);
   });
+  carousel.addEventListener('mouseenter', () => { hovered = true; schedule(); });
+  carousel.addEventListener('mouseleave', () => { hovered = false; schedule(); });
+  carousel.addEventListener('focusin', () => { focused = true; schedule(); });
+  carousel.addEventListener('focusout', event => { focused = carousel.contains(event.relatedTarget); schedule(); });
+  motion.addEventListener('change', () => setPlayback(!motion.matches));
+  document.addEventListener('visibilitychange', schedule);
+  new IntersectionObserver(([entry]) => {
+    onscreen = entry.isIntersecting;
+    schedule();
+  }).observe(carousel);
+  nextImage = load(1);
+  setPlayback(playing);
 }
 
 const search = document.querySelector('#search');
@@ -42,7 +103,7 @@ if (search) {
     for (const category of categories) {
       const id = Number(category.dataset.category);
       const active = id === state.category;
-      category.href = shopLink({...state, category: id});
+      category.href = shopLink({...state, category: id}) + "#gear";
       category.classList.toggle('active', active);
       if (active) category.setAttribute('aria-current', 'page');
       else category.removeAttribute('aria-current');
@@ -51,15 +112,15 @@ if (search) {
     document.querySelector('#results').innerHTML = results(state);
   };
   search.addEventListener('input', () => {
-    history.replaceState(null, '', shopLink({...shopState(location.search), query: search.value}));
+    history.replaceState(null, '', shopLink({...shopState(location.search), query: search.value}) + location.hash);
     update();
   });
   sort.addEventListener('change', () => {
-    history.pushState(null, '', shopLink({...shopState(location.search), sort: sort.value}));
+    history.pushState(null, '', shopLink({...shopState(location.search), sort: sort.value}) + location.hash);
     update();
   });
   window.addEventListener('popstate', update);
-  if (location.search) update();
+  update();
 }
 
 const variant = document.querySelector('#variant');

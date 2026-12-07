@@ -34,10 +34,10 @@ const organization = {
   }
 };
 const pages = [
-  {path:'/', title:'NBSS | Made of the Atlantic', description:'New Bedford Ship Supply. Maritime heritage apparel, hats and workwear from New Bedford, Massachusetts, since 1939.', content:home(), image:'/images/2021_03_nbss_2260.jpg', schema:organization},
-  {path:'/shop', title:'Shop Apparel & Headwear | NBSS', description:'Shop New Bedford Ship Supply T-shirts, long sleeves, hoodies, sweatshirts, pants, hats, beanies and youth apparel.', content:shop()},
+  {path:'/', title:'NBSS | Made of the Ocean', description:'New Bedford Ship Supply. Maritime heritage apparel, hats and workwear from New Bedford, Massachusetts, since 1939.', content:home(), image:'/images/2021_03_nbss_2260.jpg', schema:organization},
+  {path:'/shop', title:'Gear | New Bedford Ship Supply', description:'Shop New Bedford Ship Supply T-shirts, long sleeves, hoodies, sweatshirts, pants, hats, beanies and youth apparel.', content:shop(), image:'/images/2021_03_nbss_2048.jpg'},
   {path:'/about', title:'Our History | New Bedford Ship Supply', description:'The story of the Front Street chandlery and three generations of serving the commercial fishing fleet in New Bedford, Massachusetts.', content:about(), image:'/images/history-hero.jpg', schema:organization},
-  {path:'/contact', title:'Visit & Contact | New Bedford Ship Supply', description:'Visit New Bedford Ship Supply at 108 Front Street in New Bedford, MA, or call (508) 994-2961.', content:contact(), schema:organization},
+  {path:'/contact', title:'Visit & Contact | New Bedford Ship Supply', description:'Visit New Bedford Ship Supply at 108 Front Street in New Bedford, MA, or call (508) 994-2961.', content:contact(), image:'/images/2021_03_nbss_1006.jpg', schema:organization},
   ...catalog.map(p => ({
     path: '/products/' + p.handle,
     title: p.name + ' | New Bedford Ship Supply',

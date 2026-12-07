@@ -28,7 +28,8 @@
         "price": 34.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T16:01:00-05:00"
   },
   {
     "handle": "nbss-classic-beanie-in-black",
@@ -59,7 +60,8 @@
         "price": 25.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T16:32:47-05:00"
   },
   {
     "handle": "nbss-classic-beanie-in-navy",
@@ -90,7 +92,8 @@
         "price": 28.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T16:29:37-05:00"
   },
   {
     "handle": "nbss-classic-crewneck-t-shirt",
@@ -264,7 +267,8 @@
         "price": 25.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T14:24:46-05:00"
   },
   {
     "handle": "nbss-classic-snapback-trucker-hat",
@@ -301,7 +305,8 @@
         "price": 34.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T15:41:17-05:00"
   },
   {
     "handle": "nbss-shackle-t-shirt",
@@ -439,7 +444,8 @@
         "price": 25.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2026-09-10T11:00:42-04:00"
   },
   {
     "handle": "nbss-shackle-jogger-sweatpants",
@@ -489,7 +495,8 @@
         "price": 40.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2026-09-10T11:41:20-04:00"
   },
   {
     "handle": "nbss-shackle-trucker-hat",
@@ -520,7 +527,8 @@
         "price": 34.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T16:21:17-05:00"
   },
   {
     "handle": "nbss-shackle-trucker-hat-in-grey",
@@ -551,7 +559,8 @@
         "price": 34.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2026-08-27T10:41:53-04:00"
   },
   {
     "handle": "nbss-shackle-trucker-hat-in-navy",
@@ -582,7 +591,8 @@
         "price": 34.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T16:23:44-05:00"
   },
   {
     "handle": "nbss-x-carhartt-rain-defender-hoodie",
@@ -822,7 +832,8 @@
         "price": 99.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T14:43:16-05:00"
   },
   {
     "handle": "nbss-x-carhartt-sherpa-lined-full-zip-hoodie",
@@ -957,7 +968,8 @@
         "price": 119.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2024-11-24T15:09:24-05:00"
   },
   {
     "handle": "nbss-x-carhartt-toddler-1-2-zip-sweatshirt",
@@ -1069,7 +1081,8 @@
         "price": 45.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2026-08-28T10:25:49-04:00"
   },
   {
     "handle": "nbss-x-carhartt-youth-sweatshirt",
@@ -1212,7 +1225,8 @@
         "price": 50.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2026-08-28T10:27:20-04:00"
   },
   {
     "handle": "nbss-x-carthartt-rain-defender-1-4-zip-hoodie",
@@ -1339,7 +1353,8 @@
         "price": 105.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2026-08-27T09:58:17-04:00"
   },
   {
     "handle": "nbss-x-carhartt-henley-long-sleeve-t-shirt",
@@ -1423,7 +1438,8 @@
         "price": 55.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2026-10-02T08:18:27-04:00"
   },
   {
     "handle": "nbss-x-carhartt-rain-defender-hoodie-copy",
@@ -1519,6 +1535,7 @@
         "price": 109.0,
         "available": true
       }
-    ]
+    ],
+    "publishedAt": "2026-10-02T08:18:52-04:00"
   }
 ]

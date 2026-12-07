@@ -1,16 +1,19 @@
 # NBSS photography
 
-| Campaign file | Placement |
-| --- | --- |
-| 2021_03_nbss_2260.jpg | The Atlantic Edit hero, docked vessels seen from above |
-| 2021_03_nbss_2259.jpg | Front Street hero, aerial waterfront |
-| 2021_03_nbss_2249.jpg | The Uniform hero and T-Shirts & Long Sleeves collection, worn NBSS sack |
-| 2021_03_nbss_2252.jpg | Hoodies & Sweatshirts collection, chandlery shackles |
-| 2021_03_nbss_1011.jpg | Hats & Beanies collection, gloved hand and shackles |
-| 2021_03_nbss_1930.jpg | Pants collection, chain and fishing gear |
-| 2021_03_nbss_1932.jpg | Youth collection, working waterfront |
-| 2021_03_nbss_1926.jpg | Front Street editorial, fishing vessels |
-| 2021_03_nbss_1008.jpg | Front Street editorial, ring-for-service sign |
-| 2021_03_nbss_1001.jpg | The Chandlery, original storefront photograph |
+The home slideshow cycles through sixteen waterfront and chandlery photographs, starting with the overhead dock view. The slideshow uses 2260, 1642, 1926, 1639, 2044, 1934, 1629, 1932, 1632, 1305, 2009, 1634, 2053, 2184, 1036, and 2259.
 
-The official history hero and Who We Are photograph are stored as `history-hero.jpg` and `history-crew.jpg`. The shop uses the lead image from each official Shopify product page. Each row of `public/catalog.json` records the corresponding Shopify image source.
+| Placement | Photo |
+| --- | --- |
+| Tops | 2249, NBSS canvas sack |
+| Bottoms | 1930, fishing chain on a boat |
+| Outerwear | 1016, chain and hook |
+| Headwear | 1011, glove holding shackles |
+| Youth | 2212, green rope |
+| Home story | 2201 and 1024, archival photograph and rigging |
+| Gear hero | 2048, working boatyard |
+| About hero | history-hero.jpg, the original Shopify history banner |
+| History sections | 1001 and history-crew.jpg, the original history photographs |
+| Contact hero | 1006, the Front Street sign |
+| Visitor information | 1008, the ring-for-service sign |
+
+The files 2252 and 2255 are alternate takes or exports of the chandlery setup already shown in the official About banner. Product pages use the verified Shopify lead photo for the specific listing. Product tiles use these same product photos for recognition while browsing.
