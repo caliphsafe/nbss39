@@ -6,6 +6,9 @@ const site = process.env.NBSS_SITE_URL || 'https://nbss39.vercel.app';
 const catalog = JSON.parse(await readFile('public/catalog.json', 'utf8'));
 await rm(dist, {recursive: true, force: true});
 await cp('public', dist, {recursive: true});
+for (const file of ['tops.jpg', 'bottoms.jpg', 'headwear.jpg', 'outerwear.jpg']) {
+  await cp(file, join(dist, 'images', file));
+}
 for (const file of ['src.js', 'style.css', 'pages.js']) await cp(file, join(dist, file));
 await writeFile(join(dist, 'catalog.js'), `export default ${JSON.stringify(catalog)};\n`);
 

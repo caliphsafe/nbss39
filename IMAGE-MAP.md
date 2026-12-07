@@ -1,6 +1,6 @@
 # NBSS photography
 
-Home rotates through eight waterfront and chandlery views. The home story uses 1629, the waterfront at dusk. The Home waterfront feature uses the harbor panorama (2259). The dock gallery pairs the working boatyard (2048) with sunlight on fishing rigs (1642). Category photographs are 2249, 1930, 1016, 1011, and 2212.
+Home rotates through eight waterfront and chandlery views. The home story uses 1629, the waterfront at dusk. The Home waterfront feature uses the harbor panorama (2259). The dock gallery pairs the working boatyard (2048) with sunlight on fishing rigs (1642). Home category photographs use tops.jpg, bottoms.jpg, outerwear.jpg, and headwear.jpg from the repository root. Headwear is cropped around the cap and its embroidery. Youth uses 2212.
 
 Gear uses the dockside photograph (1932) as a faded backdrop and rotates the verified images of its four featured Shopify products. Its catalog and product detail pages use the corresponding product photos.
 

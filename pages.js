@@ -15,13 +15,23 @@ const imagePath = id => `/images/2021_03_nbss_${id}.jpg`;
 const picture = (src, alt, cls = '', eager = false) =>
   `<div class="photo ${cls}"><img src="${src}" alt="${esc(alt)}" loading="${eager ? 'eager' : 'lazy'}"></div>`;
 const photo = (id, alt) => picture(imagePath(id), alt);
+const helmSpokes = Array.from({length: 12}, (_, index) =>
+  `<path transform="rotate(${index * 30} 24 24)" d="M22.3 22 22 7l-.7-4.4A2.7 2.7 0 0 1 24 0a2.7 2.7 0 0 1 2.7 2.6L26 7l-.3 15z"/>`
+).join('');
 const marineMarks = {
-  compass: 'M12 0l2.7 8.1L22 2l-5.9 7.5L24 12l-7.9 2.5L22 22l-7.3-6.1L12 24l-2.7-8.1L2 22l5.9-7.5L0 12l7.9-2.5L2 2l7.3 6.1zM12 9l-2.4 3L12 15l2.4-3z',
-  anchor: 'M12 0a4 4 0 0 1 2 7.46V9h5v3h-5v7.3a7.6 7.6 0 0 0 4.2-2.9L16 15l8-2-1 8-2.1-1.6C18.8 22.2 15.3 24 12 24s-6.8-1.8-8.9-4.6L1 21l-1-8 8 2-2.2 1.4A7.6 7.6 0 0 0 10 19.3V12H5V9h5V7.46A4 4 0 0 1 12 0zm0 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
-  pennant: 'M2 1h3v22H2zm5 1 16 6-16 6V9l7-1-7-1z',
-  waves: 'M0 7c4 0 4-3 8-3s4 3 8 3 4-3 8-3v4c-4 0-4 3-8 3s-4-3-8-3-4 3-8 3zm0 9c4 0 4-3 8-3s4 3 8 3 4-3 8-3v4c-4 0-4 3-8 3s-4-3-8-3-4 3-8 3z'
+  helm: `<g>${helmSpokes}</g>
+    <path fill-rule="evenodd" d="M24 5a19 19 0 1 1 0 38 19 19 0 0 1 0-38zm0 5a14 14 0 1 0 0 28 14 14 0 0 0 0-28z"/>
+    <path class="marine-inset" fill-rule="evenodd" d="M24 11a13 13 0 1 1 0 26 13 13 0 0 1 0-26zm0 1.4a11.6 11.6 0 1 0 0 23.2 11.6 11.6 0 0 0 0-23.2z"/>
+    <circle cx="24" cy="24" r="7"/><circle class="marine-inset" cx="24" cy="24" r="3"/> `,
+  shackle: `<path fill-rule="evenodd" d="M9 2a5 5 0 1 0 0 10A5 5 0 0 0 9 2zm0 3.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zM9 14h8c5.7 0 8.7-3 15-3a16 16 0 1 1 0 32c-6.3 0-9.3-3-15-3h-3v5a3 3 0 0 1-6 0v-5H5a2 2 0 0 1 0-4h12c6 0 9.6 3 15 3a12 12 0 1 0 0-24c-5.4 0-9 3-15 3H5a2 2 0 0 1 0-4zm5 6v14H8V20z"/>
+    <path class="marine-inset" d="M16 20h1c6.1 0 9.2-3 15-3a10 10 0 1 1 0 20c-5.8 0-8.9-3-15-3h-1z"/>`,
+  anchor: `<path fill-rule="evenodd" d="M24 0a8 8 0 0 1 4 15v3h10v6H28v14.6a15 15 0 0 0 8.4-5.8L32 30l16-4-2 16-4.2-3.2C37.6 44.4 30.6 48 24 48S10.4 44.4 6.2 38.8L2 42 0 26l16 4-4.4 2.8a15 15 0 0 0 8.4 5.8V24H10v-6h10v-3A8 8 0 0 1 24 0zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>
+    <path class="marine-inset" d="M22.8 19h2.4v19h-2.4z"/>`,
+  pennant: `<path d="M4 2h5v44H4zM12 4l34 12-34 12z"/><path class="marine-inset" d="M14 11l17 5-17 5z"/>`,
+  waves: `<path d="M0 13c8 0 8-6 16-6s8 6 16 6 8-6 16-6v8c-8 0-8 6-16 6s-8-6-16-6-8 6-16 6zm0 18c8 0 8-6 16-6s8 6 16 6 8-6 16-6v8c-8 0-8 6-16 6s-8-6-16-6-8 6-16 6z"/>
+    <path class="marine-inset" d="M0 24c8 0 8-6 16-6s8 6 16 6 8-6 16-6v2c-8 0-8 6-16 6s-8-6-16-6-8 6-16 6z"/>`
 };
-const mark = name => `<svg class="marine-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="${marineMarks[name]}"/></svg>`;
+const mark = name => `<svg class="marine-mark" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" focusable="false">${marineMarks[name]}</svg>`;
 const captioned = (id, alt, title, detail, symbol = 'pennant') =>
   `<figure class="chart-photo">${photo(id, alt)}
     <figcaption>${mark(symbol)}<span><strong>${title}</strong><small>${detail}</small></span></figcaption>
@@ -56,7 +66,7 @@ function hero({title, image, alt, label, description, action, carousel, product,
     ${carousel ? `data-carousel="${carousel}" aria-label="${feature ? 'Featured gear' : 'New Bedford waterfront photos'}"` : ''}>
     <div class="hero-photo">${picture(image, alt, 'hero-image', true)}</div>
     ${carousel === 'home' ? `<p class="hero-caption" data-photo-caption>${esc(alt)}</p>` : ''}
-    <div class="hero-chart">${mark('compass')}<span>NEW BEDFORD HARBOR<br>41°38′ N / 70°55′ W</span></div>
+    <div class="hero-chart">${mark('helm')}<span>NEW BEDFORD HARBOR<br>41°38′ N / 70°55′ W</span></div>
     ${feature ? `<a class="hero-product" data-product-image href="${feature.href}" aria-label="${esc(feature.alt)}">
       <img src="${feature.src}" alt="">
     </a>` : ''}
@@ -84,11 +94,11 @@ function card(p) {
   </a>`;
 }
 const homeCollections = [
-  [1, 2249, 'An old New Bedford Ship Supply canvas sack'],
-  [3, 1930, 'Heavy fishing chain and gear on a boat'],
-  [2, 1016, 'A gloved hand working with a chain and hook'],
-  [4, 1011, 'A work glove holding steel shackles'],
-  [5, 2212, 'Coils of green rope']
+  [1, '/images/tops.jpg', 'Navy New Bedford Ship Supply zip hoodie', 'helm'],
+  [3, '/images/bottoms.jpg', 'Tall black work boots with red bands', 'shackle'],
+  [2, '/images/outerwear.jpg', 'Orange hooded foul-weather jacket', 'waves'],
+  [4, '/images/headwear.jpg', 'Olive NBSS cap with an embroidered helm', 'helm'],
+  [5, imagePath(2212), 'Coils of green rope', 'pennant']
 ];
 
 export function home() {
@@ -110,9 +120,9 @@ export function home() {
   </section>
   <section class="section">
     <div class="section-head"><h2>Shop by category</h2><a class="text-link" href="/shop">Shop all gear</a></div>
-    <div class="atlas-grid">${homeCollections.map(([category, id, alt], index) => `
-      <a class="atlas-item atlas-${index}" href="${link(category)}#gear">
-        ${photo(id, alt)}<div class="atlas-label">${mark(['pennant','anchor','waves','compass','pennant'][index])}<h3>${cats[category]}</h3><b aria-hidden="true">↗</b></div>
+    <div class="atlas-grid">${homeCollections.map(([category, src, alt, icon], index) => `
+      <a class="atlas-item atlas-${index} ${category === 4 ? 'atlas-headwear' : ''}" href="${link(category)}#gear">
+        ${picture(src, alt)}<div class="atlas-label">${mark(icon)}<h3>${cats[category]}</h3><svg class="atlas-arrow" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 2h11v11h-2.5V6.3l-8.1 8.1-1.8-1.8 8.1-8.1H3z"/></svg></div>
       </a>`).join('')}
     </div>
   </section>
@@ -122,7 +132,7 @@ export function home() {
       <h2>Every trip starts here.</h2>
       <p>From above, you can see how close Front Street is to the fleet. Down at the docks, it’s all lines, steel, and people getting a boat ready to leave. That’s the New Bedford waterfront our shop has served since 1939.</p>
     </div>
-    ${captioned(2259, 'Panoramic view of the New Bedford waterfront', 'New Bedford Harbor', '41°38′ N / 70°55′ W', 'compass')}
+    ${captioned(2259, 'Panoramic view of the New Bedford waterfront', 'New Bedford Harbor', '41°38′ N / 70°55′ W', 'helm')}
   </section>
   <section class="section dock-notes">
     <div class="section-head"><div><p class="eyebrow">${mark('pennant')} Around the harbor</p><h2>At the docks.</h2></div></div>
@@ -132,7 +142,7 @@ export function home() {
     </div>
   </section>
   <section class="visit-band">
-    ${mark('anchor')}
+    ${mark('shackle')}
     <div><h2>Come down to Front Street.</h2><p>Find us near Pier 3 in New Bedford. Ring the bell when you get to 108 Front Street.</p></div>
     <a class="button red" href="/contact">Plan your visit</a>
   </section>`;
@@ -251,7 +261,7 @@ export function about() {
     <div class="history-gallery">
       ${captioned(2201, 'A framed archival photograph inside New Bedford Ship Supply', 'A look back', 'FROM THE SHOP WALL', 'pennant')}
       ${captioned(2053, 'The wood-paneled office at New Bedford Ship Supply', 'Inside Ship Supply', 'FRONT STREET OFFICE', 'anchor')}
-      ${captioned(1305, 'New Bedford Ship Supply lettering on a truck door', 'The company truck', 'HAND-LETTERED DOOR', 'compass')}
+      ${captioned(1305, 'New Bedford Ship Supply lettering on a truck door', 'The company truck', 'HAND-LETTERED DOOR', 'shackle')}
     </div>
     <section class="history-chapter history-chapter-reverse">
       ${picture('/images/history-crew.jpg', 'A New Bedford Ship Supply cap hanging in a window')}
