@@ -1,4 +1,4 @@
-import {homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
+import {gearSlides, homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
@@ -18,8 +18,10 @@ document.querySelector('header').addEventListener('keydown', event => {
   }
 });
 
-const carousel = document.querySelector('#home-carousel');
-if (carousel) {
+for (const carousel of document.querySelectorAll('[data-carousel]')) {
+  const isGear = carousel.dataset.carousel === 'gear';
+  const slides = isGear ? gearSlides : homeSlides;
+  const feature = carousel.querySelector('.gear-feature-link');
   const frame = carousel.querySelector('.hero-image');
   const controls = carousel.querySelector('.hero-control');
   const playback = controls.querySelector('[data-play]');
@@ -35,30 +37,36 @@ if (carousel) {
 
   const load = index => {
     const image = new Image();
-    Object.assign(image, homeSlides[index]);
+    image.src = slides[index].src;
+    image.alt = isGear ? '' : slides[index].alt;
     return image;
   };
 
   function schedule() {
     clearTimeout(timer);
     if (playing && onscreen && !hovered && !focused && !document.hidden) {
-      timer = setTimeout(() => move(1), 5600);
+      timer = setTimeout(() => move(1), 4000);
     }
   }
 
   async function move(direction) {
     clearTimeout(timer);
-    const destination = (index + direction + homeSlides.length) % homeSlides.length;
+    const destination = (index + direction + slides.length) % slides.length;
     const request = ++pending;
     const incoming = direction === 1 && nextImage ? nextImage : load(destination);
     try {
       await incoming.decode();
       if (request !== pending) return;
       frame.replaceChildren(incoming);
+      if (feature) {
+        feature.href = slides[destination].href;
+        feature.querySelector('[data-slide-name]').textContent = slides[destination].alt;
+        feature.querySelector('[data-slide-price]').textContent = slides[destination].price;
+      }
       incoming.animate([{opacity:.35}, {opacity:1}], motion.matches ? 0 : 380);
       index = destination;
       carousel.dataset.slideIndex = String(index);
-      nextImage = load((index + 1) % homeSlides.length);
+      nextImage = load((index + 1) % slides.length);
     } catch {
       nextImage = null;
     }
@@ -111,6 +119,17 @@ if (search) {
     document.querySelector('#result-count').textContent = `${matchingProducts(state).length} products`;
     document.querySelector('#results').innerHTML = results(state);
   };
+  for (const category of categories) {
+    category.addEventListener('click', event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const state = shopState(location.search);
+      const next = Number(category.dataset.category);
+      if (state.category === next) return;
+      history.pushState(null, '', shopLink({...state, category: next}) + location.hash);
+      update();
+    });
+  }
   search.addEventListener('input', () => {
     history.replaceState(null, '', shopLink({...shopState(location.search), query: search.value}) + location.hash);
     update();
