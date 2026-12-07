@@ -69,12 +69,17 @@ function readSession(now) {
 
 export function mountHarborTide() {
   const background = document.querySelector('[data-tide-background]');
-  const readout = document.querySelector('[data-tide-readout]');
-  if (!background || !readout) return;
+  const readouts = [...document.querySelectorAll('[data-tide-readout]')];
+  if (!background || !readouts.length) return;
 
-  const level = readout.querySelector('[data-tide-level]');
-  const detail = readout.querySelector('[data-tide-detail]');
-  const nextTide = readout.querySelector('[data-tide-next]');
+  function display(level, detail, next) {
+    for (const readout of readouts) {
+      const compact = readout.classList.contains('footer-tide');
+      readout.querySelector('[data-tide-level]').textContent = compact && level ? ' · ' + level : level;
+      readout.querySelector('[data-tide-detail]').textContent = detail;
+      readout.querySelector('[data-tide-next]').textContent = next;
+    }
+  }
   const saved = readSession(Date.now());
   let observations = saved?.observations || [];
   let predictions = saved?.predictions || [];
@@ -84,7 +89,7 @@ export function mountHarborTide() {
   let waterline = saved?.waterline || null;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let animationPaused = motion.matches;
-  const motionButton = readout.querySelector('[data-tide-motion]');
+  const motionButton = document.querySelector('[data-tide-motion]');
 
   function applyMotion() {
     background.classList.toggle('tide-motion-paused', animationPaused);
@@ -139,22 +144,18 @@ export function mountHarborTide() {
     if (!tide) {
       background.removeAttribute('data-tide-ready');
       waterline = null;
-      level.textContent = '';
-      detail.textContent = 'Check NOAA for the latest harbor conditions.';
-      nextTide.textContent = '';
+      display('', 'Check NOAA for the latest harbor conditions.', '');
       return;
     }
     const height = `${tide.feet.toFixed(1)} ft`;
     const scale = Math.min(1, Math.max(0, (tide.feet + .5) / 5));
     const glide = tide.source === 'Observed' ? refreshInterval : minute;
     setWaterline(Number((11 + scale * 51).toFixed(2)), now, glide);
-    level.textContent = ' · ' + [tide.source === 'Predicted' ? 'Est. ' + height : height, tide.trend.toLowerCase()].filter(Boolean).join(' ');
-    detail.textContent = tide.source === 'Observed'
-      ? `Observed at ${localTime.format(tide.time)} · MLLW`
-      : 'Estimated from NOAA predictions · MLLW';
-    nextTide.textContent = tide.next
-      ? `Next predicted ${tide.next.type === 'H' ? 'high' : 'low'} · ${localTime.format(tide.next.time)}`
-      : '';
+    display(
+      [tide.source === 'Predicted' ? 'Est. ' + height : height, tide.trend.toLowerCase()].filter(Boolean).join(' '),
+      tide.source === 'Observed' ? `Observed at ${localTime.format(tide.time)} · MLLW` : 'Estimated from NOAA predictions · MLLW',
+      tide.next ? `Next predicted ${tide.next.type === 'H' ? 'high' : 'low'} · ${localTime.format(tide.next.time)}` : ''
+    );
   }
 
   async function refresh() {

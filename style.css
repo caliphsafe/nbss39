@@ -278,9 +278,9 @@ footer { padding: 48px var(--gutter) 20px; color: white; background: var(--dark)
   inset: 32px 0 0;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 26% 10%, #ffffff27, transparent 47%),
-    radial-gradient(ellipse at 79% 44%, #ffffff24, transparent 55%),
-    linear-gradient(180deg, #2239636b, #22396357 90%);
+    radial-gradient(ellipse at 18% 2%, #ffffff44, transparent 47%),
+    radial-gradient(ellipse at 75% 30%, #ffffff33, transparent 54%),
+    linear-gradient(168deg, #22396354, #22396372 90%);
 }
 .tide-crest-light { fill: none; stroke: #ffffff9c; stroke-width: 1.4; }
 .tide-reflections {
@@ -288,14 +288,24 @@ footer { padding: 48px var(--gutter) 20px; color: white; background: var(--dark)
   inset: 0 auto 0 0;
   width: 200%;
   height: 100%;
-  fill: none;
-  stroke: #ffffff9c;
-  stroke-width: 1.3;
-  stroke-linecap: round;
+  mask-image: linear-gradient(transparent, #101d2d 7%, #101d2d 83%, transparent);
   animation: harbor-swell 65s linear infinite;
 }
 @keyframes harbor-swell { to { transform: translateX(-50%); } }
 .tide-motion-paused :is(.tide-swell, .tide-reflections) { animation-play-state: paused; }
+
+.harbor-tide-panel { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px 24px; align-items: center; margin-inline: var(--gutter); padding: 14px clamp(12px, 2vw, 24px); background: var(--dark); border-top: 3px solid var(--red); color: var(--paper); }
+.harbor-tide-station { display: flex; align-items: center; gap: 10px; font: 11px/1.4 var(--mono); letter-spacing: .08em; }
+.harbor-tide-station .marine-mark { width: 30px; height: 30px; background: var(--red); padding: 5px; }
+.harbor-tide-data, .harbor-tide-source { display: grid; gap: 4px; font: 11px/1.5 var(--mono); color: var(--grey); }
+.harbor-tide-data strong { font: 800 17px/1.25 var(--body); color: var(--paper); }
+.harbor-tide-source { justify-items: end; text-align: end; }
+.harbor-tide-source a { text-decoration: underline; text-underline-offset: 3px; }
+.harbor-tide-panel [data-tide-level]:empty, .harbor-tide-panel [data-tide-next]:empty { display: none; }
+@media (max-width: 700px) {
+  .harbor-tide-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .harbor-tide-source { grid-column: 1 / -1; justify-items: start; text-align: start; }
+}
 
 .footer-tide { min-width: 0; color: var(--grey); }
 .footer-tide summary { cursor: pointer; width: fit-content; }

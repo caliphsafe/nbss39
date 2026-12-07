@@ -69,13 +69,17 @@ const carouselControls = label => `<div class="hero-control" hidden>
 </div>`;
 const featuredProducts = catalog.filter(p => featuredHandles.has(p.handle));
 
-// The highlights get wider toward the foreground, like reflections on harbor water.
-const waterGlints = Array.from({length: 60}, (_, i) => {
-  const row = Math.floor(i / 10);
-  const x = (i * 73 + row * 41) % 700;
-  const y = 12 + row ** 1.58 * 18 + (i * 7 % 11);
-  const length = 14 + row * 9 + i * 17 % 47;
-  return `<path d="M${x} ${y}q${length * .23} -${2 + row} ${length * .48} 0t${length * .52} 0" opacity="${.25 + i % 5 * .13}"/>`;
+// Perspective gives the foreground wider ripples and the horizon finer reflections.
+const waterGlints = Array.from({length: 144}, (_, i) => {
+  const row = Math.floor(i / 12);
+  const x = (i * 73 + row * 41) % 720 - 30;
+  const y = 3 + row ** 1.65 * 4.8 + (i * 7 % 13);
+  const length = 14 + row * 7 + i * 17 % 46;
+  const depth = 1 + (i % 7) * .6 + row * .22;
+  const light = i % 4 !== 0;
+  return `<path fill="${light ? 'var(--paper)' : 'var(--navy)'}"
+    opacity="${(.13 + i % 6 * .078).toFixed(2)}"
+    d="M${x} ${y}q${length * .23} -${depth} ${length * .48} 0t${length * .52} 0q-${length * .21} ${depth * 1.6} -${length * .5} ${depth * .55}t-${length * .5} -${depth * .55}z"/>`;
 }).join('');
 const waterCrest = 'M0 25 C32 25 43 21 68 22S107 30 144 28s42-12 79-10 47 13 88 11 51-13 90-9 42 11 70 10 51-13 88-11 45 12 83 10 48-4 78-4';
 
@@ -91,8 +95,14 @@ const waterline = `<div class="tide-window" data-tide-background aria-hidden="tr
   </svg>
   <div class="tide-depth">
     <svg class="tide-reflections" viewBox="0 0 1440 265" preserveAspectRatio="none">
-      <defs><g id="tide-glints">${waterGlints}</g></defs>
-      <use href="#tide-glints"/><use href="#tide-glints" x="720"/>
+      <defs>
+        <filter id="tide-refraction" x="-8%" y="-10%" width="116%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency=".012 .052" numOctaves="2" seed="9" result="current"/>
+          <feDisplacementMap in="SourceGraphic" in2="current" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <g id="tide-glints">${waterGlints}</g>
+      </defs>
+      <g filter="url(#tide-refraction)"><use href="#tide-glints"/><use href="#tide-glints" x="720"/></g>
     </svg>
   </div>
 </div></div>`;
@@ -146,6 +156,17 @@ export function home() {
     action:['/about', 'Read our story'],
     carousel:'home'
   })}
+  <section class="harbor-tide-panel" data-tide-readout aria-label="New Bedford Harbor tide">
+    <div class="harbor-tide-station">${mark('waves')}<span>NEW BEDFORD HARBOR</span></div>
+    <div class="harbor-tide-data">
+      <strong data-tide-level></strong>
+      <span data-tide-detail>Harbor tide</span>
+    </div>
+    <div class="harbor-tide-source">
+      <span data-tide-next></span>
+      <a href="https://tidesandcurrents.noaa.gov/waterlevels.html?id=8447636">NOAA tide station</a>
+    </div>
+  </section>
   <section class="section home-story">
     <div><p class="eyebrow">New Bedford, Massachusetts</p>
       <h2>Three generations on Front Street.</h2>
