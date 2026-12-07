@@ -1,2 +1,87 @@
-import {cp,mkdir,rm} from 'node:fs/promises';
-await rm('dist',{recursive:true,force:true}); await mkdir('dist'); await cp('public','dist',{recursive:true}); for(const f of ['index.html','src.js','style.css']) await cp(f,'dist/'+f); console.log('Built dist/');
+import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+
+const dist = 'dist';
+const site = process.env.NBSS_SITE_URL || 'https://nbss39.vercel.app';
+const catalog = JSON.parse(await readFile('public/catalog.json', 'utf8'));
+await rm(dist, {recursive: true, force: true});
+await cp('public', dist, {recursive: true});
+for (const file of ['src.js', 'style.css', 'pages.js']) await cp(file, join(dist, file));
+await writeFile(join(dist, 'catalog.js'), `export default ${JSON.stringify(catalog)};\n`);
+
+const {shell, home, shop, about, contact, product} = await import('./dist/pages.js');
+const template = await readFile('index.html', 'utf8');
+const encode = value => String(value).replace(/[&<>"']/g, char =>
+  ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
+const organization = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  '@id': site + '/#nbss',
+  name: 'New Bedford Ship Supply',
+  url: site,
+  sameAs: ['https://nbshipsupply.com/'],
+  logo: site + '/images/nbss-logo.png',
+  foundingDate: '1939',
+  email: 'help@nbshipsupply.com',
+  telephone: '+1-508-994-2961',
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: '108 Front Street',
+    addressLocality: 'New Bedford',
+    addressRegion: 'MA',
+    postalCode: '02740',
+    addressCountry: 'US'
+  }
+};
+const pages = [
+  {path:'/', title:'NBSS | Made of the Atlantic', description:'New Bedford Ship Supply. Maritime heritage apparel, hats and workwear from New Bedford, Massachusetts, since 1939.', content:home(), image:'/images/2021_03_nbss_2260.jpg', schema:organization},
+  {path:'/shop', title:'Shop Apparel & Headwear | NBSS', description:'Shop New Bedford Ship Supply T-shirts, long sleeves, hoodies, sweatshirts, pants, hats, beanies and youth apparel.', content:shop()},
+  {path:'/about', title:'Our History | New Bedford Ship Supply', description:'The story of the Front Street chandlery and three generations of serving the commercial fishing fleet in New Bedford, Massachusetts.', content:about(), image:'/images/history-hero.jpg', schema:organization},
+  {path:'/contact', title:'Visit & Contact | New Bedford Ship Supply', description:'Visit New Bedford Ship Supply at 108 Front Street in New Bedford, MA, or call (508) 994-2961.', content:contact(), schema:organization},
+  ...catalog.map(p => ({
+    path: '/products/' + p.handle,
+    title: p.name + ' | New Bedford Ship Supply',
+    description: p.description[0],
+    content: product(p),
+    image: p.image,
+    schema: {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: p.name,
+      description: p.description.join(' '),
+      image: site + p.image,
+      brand: {'@type':'Brand', name:'New Bedford Ship Supply'},
+      offers: p.variants.map(v => ({
+        '@type':'Offer',
+        url: p.url + '?variant=' + v.id,
+        price: v.price,
+        priceCurrency:'USD',
+        availability: 'https://schema.org/' + (v.available ? 'InStock' : 'OutOfStock')
+      }))
+    }
+  }))
+];
+
+for (const page of pages) {
+  const url = site + page.path;
+  const metadata = [
+    `<title>${encode(page.title)}</title>`,
+    `<meta name="description" content="${encode(page.description)}">`,
+    `<link rel="canonical" href="${url}">`,
+    `<meta property="og:title" content="${encode(page.title)}">`,
+    `<meta property="og:description" content="${encode(page.description)}">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:image" content="${site + (page.image || '/images/2021_03_nbss_2260.jpg')}">`
+  ];
+  if (page.schema) metadata.push(`<script type="application/ld+json">${JSON.stringify(page.schema).replace(/</g, '\\u003c')}</script>`);
+  const output = join(dist, page.path === '/' ? 'index.html' : page.path.slice(1) + '.html');
+  await mkdir(join(output, '..'), {recursive:true});
+  await writeFile(output, template.replace('<!-- metadata -->', () => metadata.join('\n'))
+    .replace('<!-- page -->', () => shell(page.path, page.content)));
+}
+
+await writeFile(join(dist, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n' +
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+  pages.map(page => `  <url><loc>${site + page.path}</loc></url>`).join('\n') + '\n</urlset>\n');
+await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${site}/sitemap.xml\n`);
+console.log(`Built ${pages.length} pages in dist/`);
