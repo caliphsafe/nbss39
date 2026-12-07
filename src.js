@@ -21,15 +21,13 @@ document.querySelector('header').addEventListener('keydown', event => {
 for (const carousel of document.querySelectorAll('[data-carousel]')) {
   const isGear = carousel.dataset.carousel === 'gear';
   const slides = isGear ? gearSlides : homeSlides;
-  const feature = carousel.querySelector('.gear-feature-link');
-  const frame = carousel.querySelector('.hero-image');
+  const productImage = carousel.querySelector('[data-product-image]');
+  const frame = productImage || carousel.querySelector('.hero-image');
   const controls = carousel.querySelector('.hero-control');
   const playback = controls.querySelector('[data-play]');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let playing = !motion.matches;
+  let playing = true;
   let onscreen = true;
-  let hovered = false;
-  let focused = false;
   let index = 0;
   let pending = 0;
   let timer;
@@ -44,7 +42,7 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
 
   function schedule() {
     clearTimeout(timer);
-    if (playing && onscreen && !hovered && !focused && !document.hidden) {
+    if (playing && onscreen && !document.hidden) {
       timer = setTimeout(() => move(1), 4000);
     }
   }
@@ -58,10 +56,15 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
       await incoming.decode();
       if (request !== pending) return;
       frame.replaceChildren(incoming);
-      if (feature) {
-        feature.href = slides[destination].href;
-        feature.querySelector('[data-slide-name]').textContent = slides[destination].alt;
-        feature.querySelector('[data-slide-price]').textContent = slides[destination].price;
+      if (productImage) {
+        const slide = slides[destination];
+        productImage.href = slide.href;
+        productImage.setAttribute('aria-label', slide.alt);
+        const name = carousel.querySelector('[data-slide-name]');
+        name.href = slide.href;
+        name.textContent = slide.alt;
+        carousel.querySelector('[data-slide-price]').textContent = slide.price;
+        carousel.querySelector('[data-product-action]').href = slide.href;
       }
       incoming.animate([{opacity:.35}, {opacity:1}], motion.matches ? 0 : 380);
       index = destination;
@@ -86,11 +89,6 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
     if (step) move(Number(step.dataset.slide));
     if (event.target === playback) setPlayback(!playing);
   });
-  carousel.addEventListener('mouseenter', () => { hovered = true; schedule(); });
-  carousel.addEventListener('mouseleave', () => { hovered = false; schedule(); });
-  carousel.addEventListener('focusin', () => { focused = true; schedule(); });
-  carousel.addEventListener('focusout', event => { focused = carousel.contains(event.relatedTarget); schedule(); });
-  motion.addEventListener('change', () => setPlayback(!motion.matches));
   document.addEventListener('visibilitychange', schedule);
   new IntersectionObserver(([entry]) => {
     onscreen = entry.isIntersecting;

@@ -22,7 +22,6 @@ export const homeSlides = [
   [1639, 'A view of the coastline and harbor from above'],
   [2044, 'A metal fishing dredge suspended over the wharf'],
   [1934, 'Fishing vessel and rigging seen from the dock'],
-  [1932, 'Working vessels and fishing gear along the dock'],
   [1632, 'New Bedford and its fishing fleet from above'],
   [2009, 'Lines and equipment on a fishing boat deck'],
   [1006, 'The New Bedford Ship Supply sign seen from Front Street'],
@@ -42,18 +41,24 @@ const carouselControls = label => `<div class="hero-control" hidden>
 </div>`;
 const featuredProducts = catalog.filter(p => featuredHandles.has(p.handle));
 
-function hero({title, image, alt, label, description, action, carousel = false, product = false}) {
-  return `<section class="storefront-hero ${product ? 'item-hero' : ''}" ${carousel ? 'id="home-carousel" data-carousel="home" aria-label="New Bedford waterfront photos"' : ''}>
+function hero({title, image, alt, label, description, action, carousel, product, feature}) {
+  return `<section class="storefront-hero${product ? ' item-hero' : ''}${feature ? ' gear-hero' : ''}"
+    ${carousel ? `data-carousel="${carousel}" aria-label="${feature ? 'Featured gear' : 'New Bedford waterfront photos'}"` : ''}>
     <div class="hero-photo">${picture(image, alt, 'hero-image', true)}</div>
+    ${feature ? `<a class="hero-product" data-product-image href="${feature.href}" aria-label="${esc(feature.alt)}">
+      <img src="${feature.src}" alt="">
+    </a>` : ''}
     <div class="hero-copy">
       ${label ? `<div class="eyebrow"><span class="signal"></span>${label}</div>` : ''}
       <h1>${title}</h1>
       ${description ? `<p>${description}</p>` : ''}
-      ${action ? `<a class="button red" href="${action[0]}">${action[1]}</a>` : ''}
+      ${feature ? `<h2><a href="${feature.href}" data-slide-name>${esc(feature.alt)}</a></h2>
+        <p data-slide-price>${feature.price}</p>` : ''}
+      ${action ? `<a class="button red" href="${action[0]}" ${feature ? 'data-product-action' : ''}>${action[1]}</a>` : ''}
     </div>
     <aside class="hero-rail" aria-label="New Bedford, Massachusetts, established 1939">
       <span>NEW BEDFORD / MA</span>
-      ${carousel ? carouselControls('photo') : ''}
+      ${carousel ? carouselControls(feature ? 'product' : 'photo') : ''}
       <span>EST. 1939</span>
     </aside>
   </section>`;
@@ -81,7 +86,7 @@ export function home() {
     alt:homeSlides[0].alt,
     label:'New Bedford Ship Supply · Est. 1939',
     action:['/about', 'Read our story'],
-    carousel:true
+    carousel:'home'
   })}
   <section class="section home-story">
     <div><p class="eyebrow">New Bedford, Massachusetts</p>
@@ -112,12 +117,21 @@ export const gearSlides = featuredProducts.map(p => ({
   href: productPath(p)
 }));
 
+export const gearBackdrop = imagePath(1932);
+
 export function shop(state = {}) {
   const {category = 0, query = ''} = state;
   const first = gearSlides[0];
-  return `<div class="gear-layout" id="gear">
+  return `${hero({
+    title:'GEAR.',
+    image:gearBackdrop,
+    alt:'Working vessels and fishing gear along the New Bedford dock',
+    label:'Featured gear', carousel:'gear', feature:first,
+    action:[first.href, 'View product']
+  })}
+  <div class="gear-layout" id="gear">
     <aside class="gear-sidebar" aria-label="Browse gear">
-      <h1>GEAR.</h1>
+      <h2>Categories</h2>
       <div class="categories" aria-label="Product categories">${categoryOrder.map(id =>
         `<a href="${shopLink({...state, category:id})}#gear" data-category="${id}" class="${category === id ? 'active' : ''}" ${category === id ? 'aria-current="page"' : ''}>${cats[id]}</a>`
       ).join('')}</div>
@@ -127,18 +141,6 @@ export function shop(state = {}) {
       </div>
     </aside>
     <div class="gear-main">
-      <section class="gear-feature" data-carousel="gear" aria-label="Featured gear">
-        <a class="gear-feature-link" href="${first.href}">
-          ${picture(first.src, '', 'hero-image', true)}
-          <div class="gear-feature-copy">
-            <div class="eyebrow">Featured gear</div>
-            <h2 data-slide-name>${esc(first.alt)}</h2>
-            <p data-slide-price>${first.price}</p>
-            <span class="button red">View product</span>
-          </div>
-        </a>
-        ${carouselControls('product')}
-      </section>
       <section class="shop" aria-label="Gear catalog">
         <p class="result-count" role="status" id="result-count">${matchingProducts(state).length} products</p>
         <div id="results">${results(state)}</div>
@@ -266,21 +268,22 @@ export function product(p) {
 }
 
 export function contact() {
-  return `<div class="contact-page">
-    <section class="contact-hero">
-      <div class="contact-intro">
-        <p class="eyebrow">New Bedford, Massachusetts</p>
-        <h1>CONTACT.</h1>
+  return `${hero({
+    title:'CONTACT.',
+    image:imagePath(1634),
+    alt:'The New Bedford Ship Supply storefront and sign on Front Street',
+    label:'New Bedford, Massachusetts',
+    description:'108 Front Street, New Bedford, MA 02740',
+    action:['#visit', 'Visit or get in touch']
+  })}
+  <div class="contact-page">
+    <section class="contact-body" id="visit">
+      <div class="contact-direct">
         <h2>Visit the shop</h2>
         <address>108 Front Street<br>New Bedford, MA 02740</address>
         <p>Find us near Pier 3. Ring the bell when you arrive.</p>
-        <a class="button outline" href="https://www.google.com/maps/search/?api=1&query=108+Front+Street+New+Bedford+MA">Get directions</a>
-      </div>
-      ${picture(imagePath(1634), 'The New Bedford Ship Supply storefront and sign on Front Street', '', true)}
-    </section>
-    <section class="contact-body" id="visit">
-      <div class="contact-direct">
-        <h2>Call or email</h2>
+        <a class="text-link" href="https://www.google.com/maps/search/?api=1&query=108+Front+Street+New+Bedford+MA">Get directions</a>
+        <h3>Call or email</h3>
         <a href="tel:+15089942961">(508) 994-2961</a>
         <a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a>
         ${photo(1008, 'The ring-for-service sign next to the entrance')}
