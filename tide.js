@@ -51,6 +51,22 @@ async function request(parameters, field) {
   return series;
 }
 
+const sessionKey = 'nbss-harbor-waterline-v1';
+const progress = (from, to, start, duration, now) =>
+  duration && now < start + duration
+    ? from + (to - from) * Math.max(0, (now - start) / duration)
+    : to;
+
+function readSession(now) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
+    if (saved && now >= saved.lastRequest && now - saved.lastRequest < day) return saved;
+  } catch {
+    // A browser may disable storage. Live data still works without it.
+  }
+  return null;
+}
+
 export function mountHarborTide() {
   const background = document.querySelector('[data-tide-background]');
   const readout = document.querySelector('[data-tide-readout]');
@@ -59,12 +75,15 @@ export function mountHarborTide() {
   const level = readout.querySelector('[data-tide-level]');
   const detail = readout.querySelector('[data-tide-detail]');
   const nextTide = readout.querySelector('[data-tide-next]');
-  let observations = [];
-  let predictions = [];
+  const saved = readSession(Date.now());
+  let observations = saved?.observations || [];
+  let predictions = saved?.predictions || [];
   let pending = false;
-  let lastRequest = 0;
-  let lastPrediction = 0;
-  let animationPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let lastRequest = saved?.lastRequest || 0;
+  let lastPrediction = saved?.lastPrediction || 0;
+  let waterline = saved?.waterline || null;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let animationPaused = motion.matches;
   const motionButton = readout.querySelector('[data-tide-motion]');
 
   function applyMotion() {
@@ -79,11 +98,47 @@ export function mountHarborTide() {
   });
   applyMotion();
 
+  function saveSession() {
+    try {
+      sessionStorage.setItem(sessionKey, JSON.stringify({
+        observations, predictions, lastRequest, lastPrediction, waterline
+      }));
+    } catch {
+      // In-memory readings can still drive the current page.
+    }
+  }
+
+  function setWaterline(target, now, glide) {
+    const ready = background.hasAttribute('data-tide-ready');
+    if (waterline?.to !== target) {
+      const from = waterline && !motion.matches
+        ? progress(waterline.from, waterline.to, waterline.start, waterline.duration, now)
+        : target;
+      waterline = {from, to: target, start: now, duration: from === target ? 0 : glide};
+      saveSession();
+    } else if (ready) {
+      return;
+    }
+
+    const {from, to, start, duration} = waterline;
+    const remaining = !motion.matches ? Math.max(0, start + duration - now) : 0;
+    if (!ready && remaining) {
+      background.style.setProperty('--tide-glide', '0ms');
+      background.style.setProperty('--water-coverage', `${progress(from, to, start, duration, now)}%`);
+      // Commit the inherited height before resuming the remaining segment.
+      background.querySelector('.tide-water').getBoundingClientRect();
+    }
+    background.style.setProperty('--tide-glide', `${remaining}ms`);
+    background.style.setProperty('--water-coverage', `${to}%`);
+    background.setAttribute('data-tide-ready', '');
+  }
+
   function render() {
-    const tide = tideAt(Date.now(), observations, predictions);
-    const hadTide = background.hasAttribute('data-tide-ready');
-    background.toggleAttribute('data-tide-ready', Boolean(tide));
+    const now = Date.now();
+    const tide = tideAt(Math.floor(now / minute) * minute, observations, predictions);
     if (!tide) {
+      background.removeAttribute('data-tide-ready');
+      waterline = null;
       level.textContent = '';
       detail.textContent = 'Check NOAA for the latest harbor conditions.';
       nextTide.textContent = '';
@@ -92,8 +147,7 @@ export function mountHarborTide() {
     const height = `${tide.feet.toFixed(1)} ft`;
     const scale = Math.min(1, Math.max(0, (tide.feet + .5) / 5));
     const glide = tide.source === 'Observed' ? refreshInterval : minute;
-    background.style.setProperty('--tide-glide', `${hadTide ? glide : 0}ms`);
-    background.style.setProperty('--water-coverage', `${(11 + scale * 51).toFixed(2)}%`);
+    setWaterline(Number((11 + scale * 51).toFixed(2)), now, glide);
     level.textContent = ' · ' + [tide.source === 'Predicted' ? 'Est. ' + height : height, tide.trend.toLowerCase()].filter(Boolean).join(' ');
     detail.textContent = tide.source === 'Observed'
       ? `Observed at ${localTime.format(tide.time)} · MLLW`
@@ -110,7 +164,7 @@ export function mountHarborTide() {
     lastRequest = now;
     const date = time => new Date(time).toISOString().slice(0, 10).replaceAll('-', '');
     const updateObservations = request({product: 'water_level', range: '3'}, 'data')
-      .then(rows => { observations = rows; render(); });
+      .then(rows => { observations = rows; });
     const updatePredictions = now - lastPrediction > 12 * 60 * minute
       ? request({
         product: 'predictions', interval: 'hilo',
@@ -118,12 +172,12 @@ export function mountHarborTide() {
       }, 'predictions').then(rows => {
         predictions = rows.filter(row => row.type === 'H' || row.type === 'L');
         lastPrediction = now;
-        render();
       })
       : Promise.resolve();
     await Promise.allSettled([updateObservations, updatePredictions]);
     pending = false;
     render();
+    saveSession();
   }
 
   window.setInterval(() => {
@@ -136,5 +190,16 @@ export function mountHarborTide() {
       refresh();
     }
   });
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    const latest = readSession(Date.now());
+    if (latest && latest.lastRequest >= lastRequest) {
+      ({observations, predictions, lastRequest, lastPrediction, waterline} = latest);
+      background.removeAttribute('data-tide-ready');
+    }
+    render();
+    refresh();
+  });
+  render();
   refresh();
 }
