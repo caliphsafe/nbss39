@@ -1,0 +1,1 @@
+{"name":"nbss-maritime-heritage","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node build.mjs && node serve.mjs","build":"node build.mjs","preview":"node serve.mjs"}}

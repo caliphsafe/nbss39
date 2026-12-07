@@ -1,0 +1,2 @@
+# NBSS / MADE OF THE ATLANTIC
+Campaign-led fashion editorial, rooted in New Bedford's working waterfront. Navy, signal red, grey and off-white. Preserve the supplied wordmark. Barlow Condensed headlines, Manrope commerce, IBM Plex Mono field notes. Signature elements: full-bleed image campaign with a fixed vertical navigation rail; manifesto in oversized type; asymmetrical five-collection photo atlas; paired-photo dispatch. Photography is provisional until supplied. No fake product photography. The existing 17-item catalog and external store handoff remain intact.
