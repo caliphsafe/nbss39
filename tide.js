@@ -81,6 +81,7 @@ export function mountHarborTide() {
 
   function render() {
     const tide = tideAt(Date.now(), observations, predictions);
+    const hadTide = background.hasAttribute('data-tide-ready');
     background.toggleAttribute('data-tide-ready', Boolean(tide));
     if (!tide) {
       level.textContent = '';
@@ -90,6 +91,8 @@ export function mountHarborTide() {
     }
     const height = `${tide.feet.toFixed(1)} ft`;
     const scale = Math.min(1, Math.max(0, (tide.feet + .5) / 5));
+    const glide = tide.source === 'Observed' ? refreshInterval : minute;
+    background.style.setProperty('--tide-glide', `${hadTide ? glide : 0}ms`);
     background.style.setProperty('--water-coverage', `${(11 + scale * 51).toFixed(2)}%`);
     level.textContent = ' · ' + [tide.source === 'Predicted' ? 'Est. ' + height : height, tide.trend.toLowerCase()].filter(Boolean).join(' ');
     detail.textContent = tide.source === 'Observed'

@@ -261,7 +261,7 @@ footer { padding: 48px var(--gutter) 20px; color: white; background: var(--dark)
 .tide-water {
   position: absolute;
   inset: calc(100% - var(--water-coverage, 11%)) 0 0;
-  transition: top 1.4s ease;
+  transition: top var(--tide-glide, 0ms) linear;
 }
 .tide-swell {
   position: absolute;
@@ -269,14 +269,14 @@ footer { padding: 48px var(--gutter) 20px; color: white; background: var(--dark)
   left: 0;
   width: 200%;
   height: 64px;
-  fill: #22396308;
+  fill: #22396315;
   animation: harbor-swell 26s linear infinite;
 }
-.tide-swell-front { top: -22px; fill: #22396308; animation-duration: 38s; animation-direction: reverse; }
+.tide-swell-front { top: -22px; fill: #22396321; animation-duration: 38s; animation-direction: reverse; }
 .tide-depth {
   position: absolute;
   inset: 32px 0 0;
-  background: linear-gradient(180deg, #2239630d, #2239630a 90%);
+  background: linear-gradient(180deg, #22396330, #22396328 90%);
 }
 @keyframes harbor-swell { to { transform: translateX(-50%); } }
 .tide-motion-paused .tide-swell { animation-play-state: paused; }
