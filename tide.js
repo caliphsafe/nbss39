@@ -52,11 +52,10 @@ async function request(parameters, field) {
 }
 
 export function mountHarborTide() {
-  const hero = document.querySelector('[data-tide-hero]');
+  const background = document.querySelector('[data-tide-background]');
   const readout = document.querySelector('[data-tide-readout]');
-  if (!hero || !readout) return;
+  if (!background || !readout) return;
 
-  const heroValue = hero.querySelector('[data-tide-value]');
   const level = readout.querySelector('[data-tide-level]');
   const detail = readout.querySelector('[data-tide-detail]');
   const nextTide = readout.querySelector('[data-tide-next]');
@@ -69,8 +68,8 @@ export function mountHarborTide() {
   const motionButton = readout.querySelector('[data-tide-motion]');
 
   function applyMotion() {
-    hero.classList.toggle('tide-motion-paused', animationPaused);
-    motionButton.textContent = animationPaused ? 'Play wave motion' : 'Pause wave motion';
+    background.classList.toggle('tide-motion-paused', animationPaused);
+    motionButton.textContent = animationPaused ? 'Play waves' : 'Pause waves';
   }
 
   motionButton.hidden = false;
@@ -82,19 +81,17 @@ export function mountHarborTide() {
 
   function render() {
     const tide = tideAt(Date.now(), observations, predictions);
-    hero.toggleAttribute('data-tide-ready', Boolean(tide));
+    background.toggleAttribute('data-tide-ready', Boolean(tide));
     if (!tide) {
-      heroValue.textContent = '';
-      level.textContent = 'Harbor tide unavailable';
+      level.textContent = '';
       detail.textContent = 'Check NOAA for the latest harbor conditions.';
       nextTide.textContent = '';
       return;
     }
     const height = `${tide.feet.toFixed(1)} ft`;
     const scale = Math.min(1, Math.max(0, (tide.feet + .5) / 5));
-    hero.style.setProperty('--water-coverage', `${(11 + scale * 51).toFixed(2)}%`);
-    heroValue.textContent = [tide.source, height, tide.trend].filter(Boolean).join(' · ');
-    level.textContent = tide.trend ? `${height} · ${tide.trend}` : height;
+    background.style.setProperty('--water-coverage', `${(11 + scale * 51).toFixed(2)}%`);
+    level.textContent = ' · ' + [tide.source === 'Predicted' ? 'Est. ' + height : height, tide.trend.toLowerCase()].filter(Boolean).join(' ');
     detail.textContent = tide.source === 'Observed'
       ? `Observed at ${localTime.format(tide.time)} · MLLW`
       : 'Estimated from NOAA predictions · MLLW';

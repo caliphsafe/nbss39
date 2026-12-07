@@ -53,7 +53,15 @@ const productPath = p => `/products/${p.handle}`;
 const currency = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
 const price = p => `${p.from ? 'From ' : ''}${currency.format(p.price)}`;
 const logo=`<img class="logo" src="/images/nbss-logo.png" alt="New Bedford Ship Supply, established 1939">`;
-export function shell(path, content){return `<div class="topline"><span>NEW BEDFORD, MASSACHUSETTS</span><span>FREE SHIPPING ON ALL ORDERS / EST. 1939</span></div><header><a href="/" aria-label="NBSS home">${logo}</a><button class="menu" aria-expanded="false">Menu <span>+</span></button><nav aria-label="Main navigation"><a href="/" ${path === '/' ? 'aria-current="page"' : ''}>Home</a><a href="/shop" ${path === '/shop' || path.startsWith('/products/') ? 'aria-current="page"' : ''}>Shop</a><a href="/about" ${path === '/about' ? 'aria-current="page"' : ''}>About</a><a href="/contact" ${path === '/contact' ? 'aria-current="page"' : ''}>Contact</a></nav><a class="store-link" href="${base}/cart">Bag <span>↗</span></a></header><main id="main" tabindex="-1">${content}</main><footer><div class="footer-main"><div><a href="/">${logo}</a><p>Serving New Bedford’s fishing fleet since 1939.</p></div><div><h3>Explore</h3><a href="/shop">Shop all</a><a href="/about">Our story</a><a href="/contact" ${path === '/contact' ? 'aria-current="page"' : ''}>Contact</a></div><div><h3>Find us</h3><p>108 Front Street<br>New Bedford, MA 02740</p><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a><a href="tel:+15089942961">(508) 994-2961</a></div><div><h3>Customer service</h3><a href="${base}/policies/refund-policy">Returns</a><a href="${base}/policies/privacy-policy">Privacy</a><a href="${base}/policies/terms-of-service">Terms</a><a href="${base}/policies/contact-information">Contact information</a></div></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} NEW BEDFORD SHIP SUPPLY</span><span>41°38′ N / 70°55′ W</span></div></footer>`;}
+export function shell(path, content){return `${waterline}<div class="topline"><span>NEW BEDFORD, MASSACHUSETTS</span><span>FREE SHIPPING ON ALL ORDERS / EST. 1939</span></div><header><a href="/" aria-label="NBSS home">${logo}</a><button class="menu" aria-expanded="false">Menu <span>+</span></button><nav aria-label="Main navigation"><a href="/" ${path === '/' ? 'aria-current="page"' : ''}>Home</a><a href="/shop" ${path === '/shop' || path.startsWith('/products/') ? 'aria-current="page"' : ''}>Shop</a><a href="/about" ${path === '/about' ? 'aria-current="page"' : ''}>About</a><a href="/contact" ${path === '/contact' ? 'aria-current="page"' : ''}>Contact</a></nav><a class="store-link" href="${base}/cart">Bag <span>↗</span></a></header><main id="main" tabindex="-1">${content}</main><footer><div class="footer-main"><div><a href="/">${logo}</a><p>Serving New Bedford’s fishing fleet since 1939.</p></div><div><h3>Explore</h3><a href="/shop">Shop all</a><a href="/about">Our story</a><a href="/contact" ${path === '/contact' ? 'aria-current="page"' : ''}>Contact</a></div><div><h3>Find us</h3><p>108 Front Street<br>New Bedford, MA 02740</p><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a><a href="tel:+15089942961">(508) 994-2961</a></div><div><h3>Customer service</h3><a href="${base}/policies/refund-policy">Returns</a><a href="${base}/policies/privacy-policy">Privacy</a><a href="${base}/policies/terms-of-service">Terms</a><a href="${base}/policies/contact-information">Contact information</a></div></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} NEW BEDFORD SHIP SUPPLY</span><details class="footer-tide" data-tide-readout>
+  <summary>Harbor tide<span data-tide-level></span></summary>
+  <div class="footer-tide-detail">
+    <span data-tide-detail>New Bedford Harbor</span>
+    <span data-tide-next></span>
+    <a href="https://tidesandcurrents.noaa.gov/waterlevels.html?id=8447636">NOAA station 8447636</a>
+    <button type="button" data-tide-motion hidden>Pause waves</button>
+  </div>
+</details></div></footer>`;}
 const carouselControls = label => `<div class="hero-control" hidden>
   <button type="button" data-slide="-1" aria-label="Previous ${label}">←</button>
   <button type="button" data-slide="1" aria-label="Next ${label}">→</button>
@@ -61,7 +69,7 @@ const carouselControls = label => `<div class="hero-control" hidden>
 </div>`;
 const featuredProducts = catalog.filter(p => featuredHandles.has(p.handle));
 
-const waterline = `<div class="tide-window" aria-hidden="true"><div class="tide-water">
+const waterline = `<div class="tide-window" data-tide-background aria-hidden="true"><div class="tide-water">
   <svg class="tide-swell" viewBox="0 0 1440 84" preserveAspectRatio="none">
     <path d="M0 44Q80 4 160 37T320 40T480 39T640 36Q680 28 720 44Q800 4 880 37T1040 40T1200 39T1360 36Q1400 28 1440 44V84H0Z"/>
   </svg>
@@ -73,12 +81,9 @@ const waterline = `<div class="tide-window" aria-hidden="true"><div class="tide-
 
 function hero({title, image, alt, label, description, action, carousel, product, feature}) {
   return `<section class="storefront-hero${product ? ' item-hero' : ''}${feature ? ' gear-hero' : ''}"
-    ${carousel === 'home' ? 'data-tide-hero' : ''}
     ${carousel ? `data-carousel="${carousel}" aria-label="${feature ? 'Featured gear' : 'New Bedford waterfront photos'}"` : ''}>
     <div class="hero-photo">${picture(image, alt, 'hero-image', true)}</div>
-    ${carousel === 'home' ? `${waterline}
-      <a href="#harbor-tide" class="hero-tide"><span class="signal"></span><span><strong>HARBOR TIDE</strong><small data-tide-value></small></span></a>
-      <p class="hero-caption" data-photo-caption>${esc(alt)}</p>` : ''}
+    ${carousel === 'home' ? `<p class="hero-caption" data-photo-caption>${esc(alt)}</p>` : ''}
     <div class="hero-chart">${mark('helm')}<span>NEW BEDFORD HARBOR<br>41°38′ N / 70°55′ W</span></div>
     ${feature ? `<a class="hero-product" data-product-image href="${feature.href}" aria-label="${esc(feature.alt)}">
       <img src="${feature.src}" alt="">
@@ -123,15 +128,6 @@ export function home() {
     action:['/about', 'Read our story'],
     carousel:'home'
   })}
-  <section class="harbor-tide" id="harbor-tide" data-tide-readout aria-label="New Bedford Harbor tide">
-    <div class="harbor-tide-station">${mark('waves')}<span>HARBOR TIDE<br><small>NEW BEDFORD, MA</small></span></div>
-    <div class="harbor-tide-data"><strong data-tide-level>New Bedford Harbor</strong><span data-tide-detail>The waterline follows the tide at the harbor.</span></div>
-    <div class="harbor-tide-links">
-      <span data-tide-next></span>
-      <a href="https://tidesandcurrents.noaa.gov/waterlevels.html?id=8447636">NOAA station 8447636</a>
-      <button type="button" data-tide-motion hidden>Pause wave motion</button>
-    </div>
-  </section>
   <section class="section home-story">
     <div><p class="eyebrow">New Bedford, Massachusetts</p>
       <h2>Three generations on Front Street.</h2>
