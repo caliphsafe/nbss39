@@ -19,7 +19,8 @@ const price = p => `${p.from ? 'From ' : ''}${currency.format(p.price)}`;
 const logo = '<img class="logo" src="/images/nbss-logo.png" width="1200" height="280" alt="New Bedford Ship Supply">';
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M3 12h17m-6-6 6 6-6 6"/></svg>';
 const bag = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M4 8h16l1 13H3L4 8zm5 0V6a3 3 0 0 1 6 0v2"/></svg>';
-const menuIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M3 8h18M3 16h18"/></svg>';
+const accountIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg>';
+const menuIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
 
 export const homeSlides = [
   [1926, 'Fishing boats moored in New Bedford'],
@@ -33,7 +34,6 @@ const close = `<button type="button" class="icon-button" data-close aria-label="
 const drawer = (id, title, body, side = 'right') => `<dialog class="drawer drawer-${side}" id="${id}" aria-labelledby="${id}-title"><div class="drawer-bar"><h2 id="${id}-title">${title}</h2>${close}</div>${body}</dialog>`;
 
 export function shell(path, content) {
-  const shopLinks = categoryOrder.map(id => `<a href="${link(id)}#gear">${id ? cats[id] : 'Shop all'}</a>`).join('');
   return `<div class="masthead${path === '/' ? ' masthead-overlay' : ''}"><div class="topline">Free shipping on all orders</div>
   <header class="site-header">
     <div class="header-menu">
@@ -42,18 +42,27 @@ export function shell(path, content) {
     <a class="brand" href="/" aria-label="New Bedford Ship Supply home">${logo}</a>
     <div class="header-tools">
       <a class="icon-button" href="/search" aria-label="Search">${searchIcon}</a>
+      <a class="icon-button account-trigger" href="${base}/account" aria-label="Account">${accountIcon}</a>
       <a class="icon-button bag-trigger" href="${base}/cart" data-open="bag-panel" aria-label="Shopping bag">${bag}<span data-bag-count>0</span></a>
     </div>
   </header>
   <div class="masthead-local">New Bedford <span data-local-date></span><time data-local-time></time></div></div>
-  ${drawer('menu-panel','Browse NBSS',`
-    <div class="drawer-inner">
+  <dialog class="drawer drawer-left" id="menu-panel" aria-labelledby="menu-panel-title">
+    <div class="drawer-bar">
+      <h2 class="visually-hidden" id="menu-panel-title">Browse NBSS</h2>
       <div class="menu-tabs" aria-label="Browse sections"><button type="button" data-menu="shop" aria-pressed="true">Shop</button><button type="button" data-menu="explore" aria-pressed="false">Explore</button></div>
-      <nav class="menu-links" data-menu-content="shop" aria-label="Shop navigation">${shopLinks}</nav>
+      ${close}
+    </div>
+    <div class="drawer-inner">
+      <nav class="menu-links" data-menu-content="shop" aria-label="Shop navigation">
+        <a href="/shop#gear">Shop all</a>
+        <h3>Shop by category</h3><div class="menu-group">${categoryOrder.slice(1).map(id => `<a href="${link(id)}#gear">${cats[id]}</a>`).join('')}</div>
+      </nav>
       <nav class="menu-links" data-menu-content="explore" aria-label="Explore navigation" hidden>
         <a href="/">Home</a><a href="/about">Our story</a><a href="/about#heritage">Maritime heritage</a><a href="/contact">Contact</a><a href="/contact#visit">Visit us</a><a href="${base}/policies/refund-policy">Returns</a>
       </nav>
-    </div>`, 'left')}
+    </div>
+  </dialog>
   ${drawer('bag-panel','Shopping bag',`<div class="drawer-inner" id="bag-content"></div>`)}
   ${drawer('quick-panel','Choose your options',`<div class="drawer-inner" id="quick-content"></div>`)}
   <main id="main" tabindex="-1">${content}</main>
@@ -104,37 +113,65 @@ function merchandise(title, group, href) {
     <div class="product-grid">${group.map(card).join('')}</div></section>`;
 }
 
-export function home() {
-  const first = homeSlides[0];
-  return `<section class="campaign" data-carousel="home" aria-label="NBSS waterfront campaign">
-    ${photo(first.src, first.alt, 'hero-image', true)}
-    <div class="campaign-content">
-      <h1>Made of the Ocean.</h1>
-      <a class="text-link" href="/shop">Shop the collection</a>
+function campaign(title, image, href, heading = 'h2') {
+  return `<section class="campaign">
+    <a class="campaign-media" href="${href}" tabindex="-1" aria-hidden="true">${photo(image.src, image.alt, '', heading === 'h1')}</a>
+    <div class="campaign-content"><${heading}>${title}</${heading}>
+      <a class="text-link" href="${href}">Shop the collection</a>
     </div>
-    <div class="campaign-meta"><div class="hero-control" hidden>
-      <button type="button" data-slide="-1" aria-label="Previous photograph">${arrow}</button>
-      <button type="button" data-play aria-label="Pause slideshow">Pause</button>
-      <button type="button" data-slide="1" aria-label="Next photograph">${arrow}</button>
-    </div></div>
-  </section>
-  ${merchandise('From the shop', catalog.filter(p => featuredHandles.has(p.handle)), '/shop')}
-  <section class="campaign-break">${photo('/images/2021_03_nbss_2009.jpg', 'Fishing gear on a working deck')}<a href="${link(2)}#gear">Outerwear</a></section>
-  ${merchandise('Outerwear', catalog.filter(p => p.cat === 2).slice(0, 4), link(2))}
-  <section class="collection-section" aria-labelledby="categories">
-    <div class="section-heading"><h2 id="categories">Shop by category</h2></div>
-    <div class="collection-grid">${collections.map(([category, file, alt]) => `<a class="collection collection-${category}" href="${link(category)}#gear">
-      ${photo('/images/' + file, alt)}<div><h3>${cats[category]}</h3>${arrow}</div>
-    </a>`).join('')}</div>
-  </section>
-  <section class="editorial home-story">
+  </section>`;
+}
+
+const categoryProducts = category => catalog.filter(p => p.cat === category);
+const featured = catalog.filter(p => featuredHandles.has(p.handle));
+const collectionLink = category => link(category) + '#gear';
+
+function rail(title, products) {
+  return `<section class="campaign-rail" aria-label="${title}"><div class="product-grid">${products.map(card).join('')}</div></section>`;
+}
+
+function categoryTiles(categories, className = '') {
+  return `<div class="category-tiles ${className}">${categories.map(category => {
+    const [, file, alt] = collections.find(entry => entry[0] === category);
+    return `<a class="category-tile collection-${category}" href="${collectionLink(category)}">
+      ${photo('/images/' + file, alt)}<span>${cats[category]}</span>
+    </a>`;
+  }).join('')}</div>`;
+}
+
+function waterfrontRail() {
+  const images = [
+    [1008, 'The entrance to New Bedford Ship Supply'],
+    [1011, 'A steel shackle held in work gloves'],
+    [2260, 'Fishing boats moored along the wharf'],
+    [1930, 'Fishing gear stacked on the deck'],
+    [2252, 'Rigging and hardware inside the chandlery']
+  ];
+  return `<section class="waterfront-rail" aria-label="For the working waterfront"><h2>For the working waterfront.</h2>
+    <div class="waterfront-images">${images.map(([id, alt]) => photo(imagePath(id), alt)).join('')}</div></section>`;
+}
+
+export function home() {
+  return `${campaign('Made of the Ocean.', homeSlides[0], '/shop', 'h1')}
+  ${rail('From the shop', featured)}
+  ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, collectionLink(2))}
+  ${rail('Outerwear', categoryProducts(2))}
+  ${categoryTiles([1, 2], 'category-pair')}
+  ${campaign('From the shop', homeSlides[1], '/shop')}
+  ${rail('From the shop', [...categoryProducts(1), ...categoryProducts(3)].slice(0, 4))}
+  ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, collectionLink(4))}
+  ${rail('Headwear', categoryProducts(4))}
+  ${campaign('Youth', homeSlides[2], collectionLink(5))}
+  ${rail('Youth', categoryProducts(5))}
+  ${categoryTiles([3, 5], 'category-pair')}
+  ${waterfrontRail()}
+  <section class="home-story">
     ${photo(imagePath(1629), 'Front Street and the New Bedford waterfront at dusk')}
     <div class="editorial-content"><p class="eyebrow">108 Front Street · Since 1939</p><h2>For the working waterfront.</h2>
       <p>For three generations, crews have stopped here before heading out. The shop is still on Front Street.</p>
       <a class="text-link" href="/about">Read our story ${arrow}</a>
     </div>
-  </section>
-  ${merchandise('Headwear', catalog.filter(p => p.cat === 4).slice(0, 4), link(4))}`;
+  </section>`;
 }
 
 export const gearBackdrop = imagePath(1932);
@@ -143,20 +180,28 @@ export function shop(state = {}) {
   const {category = 0, query = ''} = state;
   return `<section class="collection-hero">
     ${photo(gearBackdrop, 'New Bedford waterfront', '', true)}
-    <a href="#gear">Shop all</a>
-  </section><section class="section shop-catalog" id="gear">
-    <div class="catalog-heading"><h1>Gear</h1><p>Apparel and accessories from New Bedford.</p></div>
+    <h1>Shop all</h1>
+  </section><section class="shop-catalog" id="gear" aria-label="Apparel and accessories from New Bedford.">
     <div class="shop-toolbar">
-      <nav class="categories" aria-label="Product categories">${categoryOrder.map(id =>
-      `<a href="${shopLink({...state, category:id})}#gear" data-category="${id}" ${id === category ? 'class="active" aria-current="page"' : ''}>${cats[id]}</a>`).join('')}</nav>
+      <div class="shop-crumb"><a href="/shop#gear">Shop all</a><span aria-hidden="true">›</span><span id="active-category">Gear</span></div>
+      <p class="result-count" role="status" id="result-count">${matchingProducts(state).length} products</p>
       <div class="shop-controls">
-        <label>Search<input id="search" type="search" placeholder="Search gear" value="${esc(query)}"></label>
-        <label>Sort by<select id="sort"><option value="featured">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name A–Z</option></select></label>
+        <label>Sort:<select id="sort"><option value="featured">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name A–Z</option></select></label>
+        <button type="button" class="refine-toggle" data-open="filters-panel">Refine <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"><path d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-5 0v6"/></svg></button>
       </div>
     </div>
-    <p class="result-count" role="status" id="result-count">${matchingProducts(state).length} products</p>
+    ${drawer('filters-panel','Refine',`<div class="drawer-inner shop-filters">
+      <details open><summary>Shop by category</summary><nav class="categories" aria-label="Product categories">${categoryOrder.map(id =>
+      `<a href="${shopLink({...state, category:id})}#gear" data-category="${id}" ${id === category ? 'class="active" aria-current="page"' : ''}>${cats[id]}</a>`).join('')}</nav></details>
+      <details open><summary>Search</summary><label class="shop-search">Search gear<input id="search" type="search" value="${esc(query)}"></label></details>
+      <button type="button" class="button" data-close>View products</button><a class="text-link" href="/shop#gear">Clear</a>
+    </div>`, 'left')}
     <div id="results">${results(state)}</div>
-  </section>`;
+  </section>
+  ${merchandise('From the shop', featured, '/shop#gear')}
+  ${merchandise('Outerwear', categoryProducts(2), collectionLink(2))}
+  <section class="shop-explore"><h2>Shop by category</h2>${categoryTiles([1, 2, 3, 4, 5])}</section>
+  ${waterfrontRail()}`;
 }
 
 export function searchPage() {
@@ -199,7 +244,7 @@ export function shopLink({category, query, sort}) {
 function productSection(title, products) {
   if (!products.length) return '';
   return `<section class="shop-group">
-    <h2>${title}</h2>
+    <h2 class="visually-hidden">${title}</h2>
     <div class="product-grid">${products.map(card).join('')}</div>
   </section>`;
 }

@@ -1,77 +1,9 @@
 import './commerce.js';
-import {card, homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
+import {card, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
   location.replace(location.hash.slice(1));
-}
-
-for (const carousel of document.querySelectorAll('[data-carousel]')) {
-  const slides = homeSlides;
-  const frame = carousel.querySelector('.hero-image');
-  const controls = carousel.querySelector('.hero-control');
-  const playback = controls.querySelector('[data-play]');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let playing = !motion.matches;
-  let onscreen = true;
-  let index = 0;
-  let pending = 0;
-  let timer;
-  let nextImage;
-
-  const load = index => {
-    const image = new Image();
-    image.src = slides[index].src;
-    image.alt = slides[index].alt;
-    return image;
-  };
-
-  function schedule() {
-    clearTimeout(timer);
-    if (playing && onscreen && !document.hidden) {
-      timer = setTimeout(() => move(1), 4000);
-    }
-  }
-
-  async function move(direction) {
-    clearTimeout(timer);
-    const destination = (index + direction + slides.length) % slides.length;
-    const request = ++pending;
-    const incoming = direction === 1 && nextImage ? nextImage : load(destination);
-    try {
-      await incoming.decode();
-      if (request !== pending) return;
-      frame.replaceChildren(incoming);
-      incoming.animate([{opacity:.35}, {opacity:1}], motion.matches ? 0 : 380);
-      index = destination;
-      carousel.dataset.slideIndex = String(index);
-      nextImage = load((index + 1) % slides.length);
-    } catch {
-      nextImage = null;
-    }
-    if (request === pending) schedule();
-  }
-
-  function setPlayback(enabled) {
-    playing = enabled;
-    playback.textContent = enabled ? 'Pause' : 'Play';
-    playback.setAttribute('aria-label', enabled ? 'Pause slideshow' : 'Play slideshow');
-    schedule();
-  }
-
-  controls.hidden = false;
-  controls.addEventListener('click', event => {
-    const step = event.target.closest('[data-slide]');
-    if (step) move(Number(step.dataset.slide));
-    if (event.target === playback) setPlayback(!playing);
-  });
-  document.addEventListener('visibilitychange', schedule);
-  new IntersectionObserver(([entry]) => {
-    onscreen = entry.isIntersecting;
-    schedule();
-  }).observe(carousel);
-  nextImage = load(1);
-  setPlayback(playing);
 }
 
 const search = document.querySelector('#search');
@@ -90,6 +22,7 @@ if (search) {
       if (active) category.setAttribute('aria-current', 'page');
       else category.removeAttribute('aria-current');
     }
+    document.querySelector('#active-category').textContent = state.category ? categories.find(a => Number(a.dataset.category) === state.category).textContent : 'Gear';
     document.querySelector('#result-count').textContent = `${matchingProducts(state).length} products`;
     document.querySelector('#results').innerHTML = results(state);
   };
@@ -100,7 +33,7 @@ if (search) {
       const state = shopState(location.search);
       const next = Number(category.dataset.category);
       if (state.category === next) return;
-      history.pushState(null, '', shopLink({...state, category: next}) + location.hash);
+      history.pushState(null, '', shopLink({...state, category: next}) + '#gear');
       update();
     });
   }
