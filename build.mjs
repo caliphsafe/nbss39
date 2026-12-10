@@ -12,7 +12,7 @@ for (const file of ['tops.jpg', 'bottoms.jpg', 'headwear.jpg', 'outerwear.jpg', 
 for (const file of ['src.js', 'style.css', 'pages.js', 'commerce.js']) await cp(file, join(dist, file));
 await writeFile(join(dist, 'catalog.js'), `export default ${JSON.stringify(catalog)};\n`);
 
-const {shell, home, shop, about, contact, product, gearBackdrop, homeSlides} = await import('./dist/pages.js');
+const {shell, home, shop, searchPage, about, contact, product, gearBackdrop, homeSlides} = await import('./dist/pages.js');
 const template = await readFile('index.html', 'utf8');
 const encode = value => String(value).replace(/[&<>"']/g, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
@@ -39,6 +39,7 @@ const organization = {
 const pages = [
   {path:'/', title:'NBSS | Made of the Ocean', description:'New Bedford Ship Supply. Maritime heritage apparel, hats and workwear from New Bedford, Massachusetts, since 1939.', content:home(), image:homeSlides[0].src, schema:organization},
   {path:'/shop', title:'Gear | New Bedford Ship Supply', description:'Shop New Bedford Ship Supply T-shirts, long sleeves, hoodies, sweatshirts, pants, hats, beanies and youth apparel.', content:shop(), image:gearBackdrop, homeSlides},
+  {path:'/search', title:'Search | New Bedford Ship Supply', description:'Find New Bedford Ship Supply apparel and accessories.', content:searchPage(), image:gearBackdrop},
   {path:'/about', title:'Our History | New Bedford Ship Supply', description:'The story of the Front Street chandlery and three generations of serving the commercial fishing fleet in New Bedford, Massachusetts.', content:about(), image:'/images/2021_03_nbss_1001.jpg', schema:organization},
   {path:'/contact', title:'Visit & Contact | New Bedford Ship Supply', description:'Visit New Bedford Ship Supply at 108 Front Street in New Bedford, MA, or call (508) 994-2961.', content:contact(), image:'/images/2021_03_nbss_1634.jpg', schema:organization},
   ...catalog.map(p => ({

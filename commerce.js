@@ -1,5 +1,5 @@
 import catalog from './catalog.js';
-import {base, currency, esc, matchingProducts, productPath, purchaseControls} from './pages.js';
+import {base, currency, esc, productPath, purchaseControls} from './pages.js';
 
 const products = new Map(catalog.map(product => [product.handle, product]));
 const variants = new Map(catalog.flatMap(product => product.variants.map(variant => [variant.id, {product, variant}])));
@@ -23,9 +23,8 @@ function open(id, trigger) {
   const panel = document.getElementById(id);
   opener = trigger || opener;
   panel.showModal();
-  const field = panel.querySelector('#site-search, [data-option], .drawer-bar [data-close]');
+  const field = panel.querySelector('[data-option], .drawer-bar [data-close]');
   field?.focus();
-  if (id === 'search-panel') panel.querySelector('#site-search').focus();
 }
 for (const panel of document.querySelectorAll('dialog')) {
   panel.addEventListener('click', event => {
@@ -43,7 +42,6 @@ function updateBag() {
   const count = lines.reduce((total, [, quantity]) => total + quantity, 0);
   const badge = document.querySelector('[data-bag-count]');
   badge.textContent = count;
-  badge.hidden = !count;
   badge.closest('a').setAttribute('aria-label', count ? `Shopping bag, ${count} items` : 'Shopping bag');
   if (!lines.length) {
     bagContent.innerHTML = '<p>Your bag is empty.</p><a class="button" href="/shop">Explore gear</a><p><a class="text-link" href="' + base + '/cart">View Shopify bag</a></p>';
@@ -81,12 +79,17 @@ bagContent.addEventListener('change', event => {
 
 function setImage(container, src) {
   if (!container || !src) return;
-  const imageLink = container.querySelector('.product-detail-image');
-  const image = imageLink.querySelector('img');
-  image.src = src;
-  imageLink.href = src;
+  const photos = [...container.querySelectorAll('.product-detail-image')];
+  const selected = photos.find(photo => photo.getAttribute('href').split('?')[0] === src.split('?')[0]);
+  if (!selected) return;
+  const stage = container.querySelector('.gallery-images');
+  if (stage.scrollWidth > stage.clientWidth) {
+    stage.scrollTo({left:selected.offsetLeft, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  } else {
+    for (const photo of photos) photo.style.order = photo === selected ? '-1' : '';
+  }
   for (const thumb of container.querySelectorAll('[data-image]')) {
-    thumb.setAttribute('aria-pressed', String(thumb.dataset.image === src));
+    thumb.setAttribute('aria-pressed', String(thumb.dataset.image === selected.getAttribute('href')));
   }
 }
 
@@ -103,7 +106,9 @@ document.addEventListener('change', event => {
   const action = form.querySelector('.purchase-button');
   action.disabled = !variant?.available;
   action.textContent = !variant ? 'Combination unavailable' : variant.available ? 'Add to bag' : 'Sold out';
-  form.querySelector('.variant-price').textContent = variant ? currency.format(variant.price) : '';
+  const variantPrice = form.querySelector('.variant-price');
+  variantPrice.textContent = variant ? currency.format(variant.price) : '';
+  variantPrice.hidden = !variant || (form.closest('.product-order') && variant.price === product.price);
   const fallback = form.parentElement.querySelector('.hosted-product-link');
   if (fallback) fallback.href = product.url + (variant ? '?variant=' + variant.id : '');
   if (variant?.image) {
@@ -129,17 +134,6 @@ document.addEventListener('submit', event => {
   updateBag();
   const trigger = form.closest('#quick-panel') ? opener : form.querySelector('.purchase-button');
   open('bag-panel', trigger);
-});
-
-const search = document.querySelector('#site-search');
-search.addEventListener('input', () => {
-  const query = search.value.trim();
-  const results = document.querySelector('#search-results');
-  if (!query) { results.innerHTML = ''; return; }
-  const matches = matchingProducts({query}).slice(0, 6);
-  results.innerHTML = matches.length ? matches.map(p =>
-    `<a class="search-result" href="${productPath(p)}"><img src="${p.image}" alt=""><span>${esc(p.name)}</span><span>${currency.format(p.price)}</span></a>`).join('')
-    : '<p>No matching gear.</p>';
 });
 
 document.addEventListener('click', event => {

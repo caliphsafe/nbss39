@@ -22,9 +22,9 @@ const bag = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cur
 const menuIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M3 8h18M3 16h18"/></svg>';
 
 export const homeSlides = [
-  ['headwear.jpg', 'Olive NBSS cap with an embroidered helm'],
-  ['outerwear.jpg', 'Orange foul-weather outerwear on the working waterfront'],
-  [2260, 'Fishing boats and wharves seen from above']
+  [1926, 'Fishing boats moored in New Bedford'],
+  [2259, 'New Bedford Harbor seen from above'],
+  [2044, 'A fishing vessel on New Bedford’s working waterfront']
 ].map(([id, alt]) => ({src:typeof id === 'number' ? imagePath(id) : '/images/' + id, alt}));
 
 const searchIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="10.5" cy="10.5" r="5.7"/><path d="m15 15 5 5"/></svg>';
@@ -34,28 +34,26 @@ const drawer = (id, title, body, side = 'right') => `<dialog class="drawer drawe
 
 export function shell(path, content) {
   const shopLinks = categoryOrder.map(id => `<a href="${link(id)}#gear">${id ? cats[id] : 'Shop all'}</a>`).join('');
-  return `<div class="topline">Free shipping on all orders</div>
+  return `<div class="masthead${path === '/' ? ' masthead-overlay' : ''}"><div class="topline">Free shipping on all orders</div>
   <header class="site-header">
     <div class="header-menu">
-      <button class="icon-button mobile-menu" type="button" data-open="menu-panel" data-menu="shop" aria-label="Open menu">${menuIcon}</button>
-      <button class="desktop-menu" type="button" data-open="menu-panel" data-menu="shop">Shop</button>
-      <button class="desktop-menu" type="button" data-open="menu-panel" data-menu="explore">Explore</button>
+      <button class="icon-button" type="button" data-open="menu-panel" data-menu="shop" aria-label="Open menu">${menuIcon}</button>
     </div>
     <a class="brand" href="/" aria-label="New Bedford Ship Supply home">${logo}</a>
     <div class="header-tools">
-      <a class="icon-button" href="/shop#search" data-open="search-panel" aria-label="Search">${searchIcon}</a>
-      <a class="icon-button bag-trigger" href="${base}/cart" data-open="bag-panel" aria-label="Shopping bag">${bag}<span data-bag-count hidden></span></a>
+      <a class="icon-button" href="/search" aria-label="Search">${searchIcon}</a>
+      <a class="icon-button bag-trigger" href="${base}/cart" data-open="bag-panel" aria-label="Shopping bag">${bag}<span data-bag-count>0</span></a>
     </div>
   </header>
+  <div class="masthead-local">New Bedford <span data-local-date></span><time data-local-time></time></div></div>
   ${drawer('menu-panel','Browse NBSS',`
-    <div class="menu-layout"><div class="drawer-inner">
+    <div class="drawer-inner">
       <div class="menu-tabs" aria-label="Browse sections"><button type="button" data-menu="shop" aria-pressed="true">Shop</button><button type="button" data-menu="explore" aria-pressed="false">Explore</button></div>
       <nav class="menu-links" data-menu-content="shop" aria-label="Shop navigation">${shopLinks}</nav>
       <nav class="menu-links" data-menu-content="explore" aria-label="Explore navigation" hidden>
         <a href="/">Home</a><a href="/about">Our story</a><a href="/about#heritage">Maritime heritage</a><a href="/contact">Contact</a><a href="/contact#visit">Visit us</a><a href="${base}/policies/refund-policy">Returns</a>
       </nav>
-    </div><div class="menu-image">${photo(imagePath(1008), 'NBSS front door and waterfront beyond')}</div></div>`, 'left')}
-  ${drawer('search-panel','Search',`<form class="drawer-inner search-form" action="/shop"><label for="site-search">Search products</label><div class="search-input"><input id="site-search" name="q" type="search" placeholder="Try beanies or tees"><button class="icon-button" aria-label="View search results">${searchIcon}</button></div><div id="search-results" class="search-results"></div></form>`)}
+    </div>`, 'left')}
   ${drawer('bag-panel','Shopping bag',`<div class="drawer-inner" id="bag-content"></div>`)}
   ${drawer('quick-panel','Choose your options',`<div class="drawer-inner" id="quick-content"></div>`)}
   <main id="main" tabindex="-1">${content}</main>
@@ -111,17 +109,18 @@ export function home() {
   return `<section class="campaign" data-carousel="home" aria-label="NBSS waterfront campaign">
     ${photo(first.src, first.alt, 'hero-image', true)}
     <div class="campaign-content">
-      <p class="eyebrow">New Bedford, Massachusetts</p>
       <h1>Made of the Ocean.</h1>
-      <a class="text-link" href="/shop">Shop the collection ${arrow}</a>
+      <a class="text-link" href="/shop">Shop the collection</a>
     </div>
-    <div class="campaign-meta"><p data-photo-caption>${first.alt}</p><div class="hero-control" hidden>
+    <div class="campaign-meta"><div class="hero-control" hidden>
       <button type="button" data-slide="-1" aria-label="Previous photograph">${arrow}</button>
       <button type="button" data-play aria-label="Pause slideshow">Pause</button>
       <button type="button" data-slide="1" aria-label="Next photograph">${arrow}</button>
     </div></div>
   </section>
   ${merchandise('From the shop', catalog.filter(p => featuredHandles.has(p.handle)), '/shop')}
+  <section class="campaign-break">${photo('/images/2021_03_nbss_2009.jpg', 'Fishing gear on a working deck')}<a href="${link(2)}#gear">Outerwear</a></section>
+  ${merchandise('Outerwear', catalog.filter(p => p.cat === 2).slice(0, 4), link(2))}
   <section class="collection-section" aria-labelledby="categories">
     <div class="section-heading"><h2 id="categories">Shop by category</h2></div>
     <div class="collection-grid">${collections.map(([category, file, alt]) => `<a class="collection collection-${category}" href="${link(category)}#gear">
@@ -135,15 +134,17 @@ export function home() {
       <a class="text-link" href="/about">Read our story ${arrow}</a>
     </div>
   </section>
-  ${merchandise('Headwear', catalog.filter(p => p.cat === 4).slice(0, 4), link(4))}
-  ${merchandise('Outerwear', catalog.filter(p => p.cat === 2).slice(0, 4), link(2))}`;
+  ${merchandise('Headwear', catalog.filter(p => p.cat === 4).slice(0, 4), link(4))}`;
 }
 
 export const gearBackdrop = imagePath(1932);
 
 export function shop(state = {}) {
   const {category = 0, query = ''} = state;
-  return `<section class="section shop-catalog" id="gear">
+  return `<section class="collection-hero">
+    ${photo(gearBackdrop, 'New Bedford waterfront', '', true)}
+    <a href="#gear">Shop all</a>
+  </section><section class="section shop-catalog" id="gear">
     <div class="catalog-heading"><h1>Gear</h1><p>Apparel and accessories from New Bedford.</p></div>
     <div class="shop-toolbar">
       <nav class="categories" aria-label="Product categories">${categoryOrder.map(id =>
@@ -155,6 +156,14 @@ export function shop(state = {}) {
     </div>
     <p class="result-count" role="status" id="result-count">${matchingProducts(state).length} products</p>
     <div id="results">${results(state)}</div>
+  </section>`;
+}
+
+export function searchPage() {
+  return `<section class="section search-page"><h1>Search</h1>
+    <form action="/search" role="search"><label for="store-search">Search products</label>
+      <div class="search-input"><input id="store-search" name="q" type="search" required><button class="button">Search</button></div>
+    </form><div id="search-page-results"></div>
   </section>`;
 }
 
@@ -238,9 +247,9 @@ export function about() {
   </section>`;
 }
 
-export function purchaseControls(p, first) {
+export function purchaseControls(p, first, showPrice = true) {
   return `<form class="purchase-form" data-purchase="${p.handle}">
-    <p class="variant-price">${currency.format(first.price)}</p>
+    <p class="variant-price"${!showPrice && first.price === p.price ? ' hidden' : ''}>${currency.format(first.price)}</p>
     <div class="product-options">
       ${p.options.map((name, i) => `<label>${esc(name === 'Sleeve length type' ? 'Length' : name)}
         <select data-option="${i}">${[...new Set(p.variants.map(v => v.values[i]))].map(value =>
@@ -258,21 +267,21 @@ export function product(p) {
   const related = catalog.filter(q => q.handle !== p.handle && q.cat === p.cat);
   const recommendations = related.length ? related : catalog.filter(q => q.handle !== p.handle && featuredHandles.has(q.handle));
   return `<section class="section product-detail">
-    <a class="text-link breadcrumb" href="${link(p.cat)}#gear">Shop / ${cats[p.cat]}</a>
     <div class="product-detail-layout">
-      <div class="product-gallery" data-gallery>
-        <a class="photo product-detail-image" href="${esc(gallery(p)[0])}" target="_blank" rel="noopener" aria-label="Open full-size product image">
-          <img src="${p.image}" alt="${esc(p.name)}" fetchpriority="high">
-        </a>
-        <div class="gallery-thumbs" aria-label="Product photographs">${gallery(p).map((src,i)=>
-          `<button type="button" data-image="${esc(src)}" aria-label="View image ${i+1}" aria-pressed="${i===0}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('')}</div>
-      </div>
       <div class="product-info">
-        <p class="eyebrow">${cats[p.cat]}</p><h1>${esc(p.name)}</h1>
-        ${purchaseControls(p,first)}
+        <div class="product-title"><h1>${esc(p.name)}</h1><p>${price(p)}</p></div><div class="product-details">
+        <details class="product-description"><summary>Product details</summary>${p.description.map(line => `<p>${esc(line)}</p>`).join('')}</details>
+        <details class="product-description"><summary>Shipping &amp; returns</summary><p>Free shipping on all orders. <a class="text-link" href="${base}/policies/refund-policy">Read the return policy</a>.</p></details></div>
+      </div>
+      <div class="product-gallery" data-gallery>
+        <div class="gallery-images">${gallery(p).map((src,i) =>
+          `<a class="photo product-detail-image" href="${esc(src)}" target="_blank" rel="noopener" aria-label="Open full-size product image ${i+1}"><img src="${esc(src)}" alt="${esc(p.name)} · image ${i+1}"${i === 0 ? ' fetchpriority="high"' : ' decoding="async"'}></a>`).join('')}</div>
+        <div class="gallery-thumbs" aria-label="Product photographs">${gallery(p).map((src,i) =>
+          `<button type="button" data-image="${esc(src)}" aria-label="View image ${i+1}" aria-pressed="${i===0}"></button>`).join('')}</div>
+      </div>
+      <div class="product-order">
+        ${purchaseControls(p,first,false)}
         <a class="hosted-product-link" href="${p.url}?variant=${first.id}">View on the NBSS store</a>
-        <details class="product-description" open><summary>Product details</summary>${p.description.map(line => `<p>${esc(line)}</p>`).join('')}</details>
-        <details class="product-description"><summary>Shipping &amp; returns</summary><p>Free shipping on all orders. <a class="text-link" href="${base}/policies/refund-policy">Read the return policy</a>.</p></details>
       </div>
     </div>
   </section>

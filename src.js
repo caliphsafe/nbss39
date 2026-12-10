@@ -1,5 +1,5 @@
 import './commerce.js';
-import {homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
+import {card, homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
@@ -8,7 +8,6 @@ if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
 
 for (const carousel of document.querySelectorAll('[data-carousel]')) {
   const slides = homeSlides;
-  const caption = carousel.querySelector('[data-photo-caption]');
   const frame = carousel.querySelector('.hero-image');
   const controls = carousel.querySelector('.hero-control');
   const playback = controls.querySelector('[data-play]');
@@ -43,7 +42,6 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
       await incoming.decode();
       if (request !== pending) return;
       frame.replaceChildren(incoming);
-      if (caption) caption.textContent = slides[destination].alt;
       incoming.animate([{opacity:.35}, {opacity:1}], motion.matches ? 0 : 380);
       index = destination;
       carousel.dataset.slideIndex = String(index);
@@ -126,3 +124,27 @@ contactForm?.addEventListener('submit', event => {
   const body = [fields.get('message'), '', fields.get('email'), fields.get('phone')].join('\n');
   location.href = `mailto:help@nbshipsupply.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
+
+const localDate = document.querySelector('[data-local-date]');
+const localTime = document.querySelector('[data-local-time]');
+const newBedfordDate = new Intl.DateTimeFormat('en-US', {dateStyle:'full', timeZone:'America/New_York'});
+const newBedfordTime = new Intl.DateTimeFormat('en-US', {hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/New_York'});
+function updateClock() {
+  const now = new Date();
+  localDate.textContent = newBedfordDate.format(now);
+  localTime.textContent = newBedfordTime.format(now);
+}
+updateClock();
+setInterval(updateClock, 15000);
+
+const searchPage = document.querySelector('#store-search');
+if (searchPage) {
+  const query = new URLSearchParams(location.search).get('q')?.trim() || '';
+  searchPage.value = query;
+  if (query) {
+    const matches = matchingProducts({query});
+    document.querySelector('#search-page-results').innerHTML = matches.length
+      ? `<p class="result-count">${matches.length} products</p><div class="product-grid">${matches.map(card).join('')}</div>`
+      : '<p class="result-count">No matching products. Try another search.</p>';
+  }
+}
