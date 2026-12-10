@@ -1,5 +1,4 @@
-import {mountHarborTide} from './tide.js';
-import {gearSlides, homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
+import {homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
@@ -20,15 +19,13 @@ document.querySelector('header').addEventListener('keydown', event => {
 });
 
 for (const carousel of document.querySelectorAll('[data-carousel]')) {
-  const isGear = carousel.dataset.carousel === 'gear';
-  const slides = isGear ? gearSlides : homeSlides;
+  const slides = homeSlides;
   const caption = carousel.querySelector('[data-photo-caption]');
-  const productImage = carousel.querySelector('[data-product-image]');
-  const frame = productImage || carousel.querySelector('.hero-image');
+  const frame = carousel.querySelector('.hero-image');
   const controls = carousel.querySelector('.hero-control');
   const playback = controls.querySelector('[data-play]');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let playing = true;
+  let playing = !motion.matches;
   let onscreen = true;
   let index = 0;
   let pending = 0;
@@ -38,7 +35,7 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
   const load = index => {
     const image = new Image();
     image.src = slides[index].src;
-    image.alt = isGear ? '' : slides[index].alt;
+    image.alt = slides[index].alt;
     return image;
   };
 
@@ -59,16 +56,6 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
       if (request !== pending) return;
       frame.replaceChildren(incoming);
       if (caption) caption.textContent = slides[destination].alt;
-      if (productImage) {
-        const slide = slides[destination];
-        productImage.href = slide.href;
-        productImage.setAttribute('aria-label', slide.alt);
-        const name = carousel.querySelector('[data-slide-name]');
-        name.href = slide.href;
-        name.textContent = slide.alt;
-        carousel.querySelector('[data-slide-price]').textContent = slide.price;
-        carousel.querySelector('[data-product-action]').href = slide.href;
-      }
       incoming.animate([{opacity:.35}, {opacity:1}], motion.matches ? 0 : 380);
       index = destination;
       carousel.dataset.slideIndex = String(index);
@@ -81,7 +68,7 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
 
   function setPlayback(enabled) {
     playing = enabled;
-    playback.textContent = enabled ? 'Ⅱ' : '▶';
+    playback.textContent = enabled ? 'Pause' : 'Play';
     playback.setAttribute('aria-label', enabled ? 'Pause slideshow' : 'Play slideshow');
     schedule();
   }
@@ -162,5 +149,3 @@ contactForm?.addEventListener('submit', event => {
   const body = [fields.get('message'), '', fields.get('email'), fields.get('phone')].join('\n');
   location.href = `mailto:help@nbshipsupply.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
-
-mountHarborTide();
