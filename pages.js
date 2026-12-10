@@ -126,8 +126,9 @@ const categoryProducts = category => catalog.filter(p => p.cat === category);
 const featured = catalog.filter(p => featuredHandles.has(p.handle));
 const collectionLink = category => link(category) + '#gear';
 
-function rail(title, products) {
-  return `<section class="campaign-rail" aria-label="${title}"><div class="product-grid">${products.map(card).join('')}</div></section>`;
+function rail(title, products, href = '/shop#gear') {
+  return `<section class="campaign-rail" aria-label="${title}"><div class="product-grid">${products.map(card).join('')}</div>
+    <div class="rail-footer"><a class="text-link" href="${href}">View all</a></div></section>`;
 }
 
 function categoryTiles(categories, className = '') {
@@ -155,14 +156,14 @@ export function home() {
   return `${campaign('Made of the Ocean.', homeSlides[0], '/shop', 'h1')}
   ${rail('From the shop', featured)}
   ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, collectionLink(2))}
-  ${rail('Outerwear', categoryProducts(2))}
+  ${rail('Outerwear', categoryProducts(2), collectionLink(2))}
   ${categoryTiles([1, 2], 'category-pair')}
   ${campaign('From the shop', homeSlides[1], '/shop')}
   ${rail('From the shop', [...categoryProducts(1), ...categoryProducts(3)].slice(0, 4))}
   ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, collectionLink(4))}
-  ${rail('Headwear', categoryProducts(4))}
+  ${rail('Headwear', categoryProducts(4), collectionLink(4))}
   ${campaign('Youth', homeSlides[2], collectionLink(5))}
-  ${rail('Youth', categoryProducts(5))}
+  ${rail('Youth', categoryProducts(5), collectionLink(5))}
   ${categoryTiles([3, 5], 'category-pair')}
   ${waterfrontRail()}
   <section class="home-story">

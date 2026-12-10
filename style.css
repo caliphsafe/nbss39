@@ -72,7 +72,9 @@ button:disabled { opacity:.55;cursor:not-allowed }
 .product-label h3 { font:400 12px/1.45 var(--font) }
 .product-label span { white-space:nowrap }
 .product-note { color:var(--navy);font-size:11px;margin-top:3px }
-.campaign-rail { padding-bottom:81px }
+.rail-footer { display:grid;place-items:center;min-height:81px }
+.rail-footer .text-link { font-weight:400 }
+.shop-catalog .product-label { text-transform:none }
 .campaign-rail .product-grid { grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc(100% / 4.12);gap:4px;overflow:auto;scroll-snap-type:x mandatory;padding:4px 0;min-height:calc(100vw / 4.12 * 1.25 + 67px) }
 .campaign-rail .product-card { scroll-snap-align:start }
 .campaign-rail .product-label { margin-inline:12px }
@@ -220,7 +222,7 @@ textarea { resize:vertical }
   .product-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 10px }
   .merchandise .product-grid { grid-auto-flow:column;grid-auto-columns:60%;grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory }
   .merchandise .product-card { scroll-snap-align:start }
-  .campaign-rail { padding-bottom:65px }
+  .rail-footer { min-height:65px }
   .campaign-rail .product-grid { grid-auto-columns:60%;min-height:calc(75vw + 103px) }
   .category-tiles { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .category-pair { grid-template-columns:1fr;padding-block:12px }
