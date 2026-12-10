@@ -1,22 +1,10 @@
+import './commerce.js';
 import {homeSlides, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
   location.replace(location.hash.slice(1));
 }
-
-const menu = document.querySelector('.menu');
-menu.addEventListener('click', () => {
-  const open = menu.getAttribute('aria-expanded') === 'true';
-  menu.setAttribute('aria-expanded', String(!open));
-  document.querySelector('header nav').classList.toggle('open', !open);
-});
-document.querySelector('header').addEventListener('keydown', event => {
-  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
-    menu.click();
-    menu.focus();
-  }
-});
 
 for (const carousel of document.querySelectorAll('[data-carousel]')) {
   const slides = homeSlides;
@@ -128,17 +116,6 @@ if (search) {
   });
   window.addEventListener('popstate', update);
   update();
-}
-
-const variant = document.querySelector('#variant');
-if (variant) {
-  const purchase = document.querySelector('#purchase');
-  const update = () => {
-    purchase.href = `${purchase.dataset.url}?variant=${variant.value}`;
-    document.querySelector('#variant-price').textContent = variant.selectedOptions[0].dataset.price;
-  };
-  variant.addEventListener('change', update);
-  window.addEventListener('pageshow', update);
 }
 
 const contactForm = document.querySelector('#contact-form');

@@ -1,0 +1,171 @@
+import catalog from './catalog.js';
+import {base, currency, esc, matchingProducts, productPath, purchaseControls} from './pages.js';
+
+const products = new Map(catalog.map(product => [product.handle, product]));
+const variants = new Map(catalog.flatMap(product => product.variants.map(variant => [variant.id, {product, variant}])));
+const bagKey = 'nbss-shopping-bag';
+let bag;
+try { bag = JSON.parse(localStorage.getItem(bagKey) || '{}'); } catch { bag = {}; }
+if (!bag || typeof bag !== 'object' || Array.isArray(bag)) bag = {};
+bag = Object.fromEntries(Object.entries(bag).filter(([id, quantity]) =>
+  variants.has(id) && Number.isInteger(quantity) && quantity > 0 && quantity <= 99));
+
+function selectMenu(name) {
+  for (const tab of document.querySelectorAll('.menu-tabs [data-menu]')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.menu === name));
+  }
+  for (const group of document.querySelectorAll('[data-menu-content]')) group.hidden = group.dataset.menuContent !== name;
+}
+
+let opener;
+function open(id, trigger) {
+  for (const panel of document.querySelectorAll('dialog[open]')) panel.close();
+  const panel = document.getElementById(id);
+  opener = trigger || opener;
+  panel.showModal();
+  const field = panel.querySelector('#site-search, [data-option], .drawer-bar [data-close]');
+  field?.focus();
+  if (id === 'search-panel') panel.querySelector('#site-search').focus();
+}
+for (const panel of document.querySelectorAll('dialog')) {
+  panel.addEventListener('click', event => {
+    if (event.target === panel || event.target.closest('[data-close]')) panel.close();
+  });
+  panel.addEventListener('close', () => {
+    if (!document.querySelector('dialog[open]')) opener?.focus();
+  });
+}
+
+const bagContent = document.querySelector('#bag-content');
+function updateBag() {
+  try { localStorage.setItem(bagKey, JSON.stringify(bag)); } catch { /* Keep the in-page bag usable. */ }
+  const lines = Object.entries(bag);
+  const count = lines.reduce((total, [, quantity]) => total + quantity, 0);
+  const badge = document.querySelector('[data-bag-count]');
+  badge.textContent = count;
+  badge.hidden = !count;
+  badge.closest('a').setAttribute('aria-label', count ? `Shopping bag, ${count} items` : 'Shopping bag');
+  if (!lines.length) {
+    bagContent.innerHTML = '<p>Your bag is empty.</p><a class="button" href="/shop">Explore gear</a><p><a class="text-link" href="' + base + '/cart">View Shopify bag</a></p>';
+    return;
+  }
+  let subtotal = 0;
+  let available = true;
+  const items = lines.map(([id, quantity]) => {
+    const {product, variant} = variants.get(id);
+    subtotal += variant.price * quantity;
+    available &&= variant.available;
+    return `<article class="bag-line"><a href="${productPath(product)}"><img src="${product.image}" alt=""></a>
+      <div><a href="${productPath(product)}">${esc(product.name)}</a>
+        <small>${variant.name === 'Default Title' ? '' : esc(variant.name)}${variant.available ? '' : ' · Unavailable'}</small>
+        <div class="bag-actions">
+          <label>Quantity<input type="number" min="1" max="99" data-quantity="${id}" value="${quantity}"></label>
+          <button type="button" data-remove="${id}">Remove</button>
+        </div>
+      </div>
+      <span>${currency.format(variant.price * quantity)}</span></article>`;
+  }).join('');
+  const permalink = base + '/cart/' + lines.map(([id, quantity]) => id + ':' + quantity).join(',') + '?storefront=true';
+  bagContent.innerHTML = `${items}<div class="bag-summary"><p><strong>Subtotal</strong> <span>${currency.format(subtotal)}</span></p>
+    ${available ? `<a class="button" href="${permalink}">Continue to Shopify checkout</a>` : '<p>Remove unavailable items to continue.</p>'}
+    <small>Shopify confirms availability and final totals.</small></div>`;
+}
+updateBag();
+bagContent.addEventListener('change', event => {
+  const input = event.target.closest('[data-quantity]');
+  if (!input) return;
+  bag[input.dataset.quantity] = Math.min(99, Math.max(1, Number.parseInt(input.value, 10) || 1));
+  updateBag();
+  bagContent.querySelector(`[data-quantity="${input.dataset.quantity}"]`).focus();
+});
+
+function setImage(container, src) {
+  if (!container || !src) return;
+  const imageLink = container.querySelector('.product-detail-image');
+  const image = imageLink.querySelector('img');
+  image.src = src;
+  imageLink.href = src;
+  for (const thumb of container.querySelectorAll('[data-image]')) {
+    thumb.setAttribute('aria-pressed', String(thumb.dataset.image === src));
+  }
+}
+
+function currentVariant(form, product) {
+  const values = [...form.querySelectorAll('[data-option]')].map(field => field.value);
+  return product.variants.find(variant => variant.values.every((value, index) => value === values[index]));
+}
+document.addEventListener('change', event => {
+  const field = event.target.closest('[data-option]');
+  if (!field) return;
+  const form = field.closest('[data-purchase]');
+  const product = products.get(form.dataset.purchase);
+  const variant = currentVariant(form, product);
+  const action = form.querySelector('.purchase-button');
+  action.disabled = !variant?.available;
+  action.textContent = !variant ? 'Combination unavailable' : variant.available ? 'Add to bag' : 'Sold out';
+  form.querySelector('.variant-price').textContent = variant ? currency.format(variant.price) : '';
+  const fallback = form.parentElement.querySelector('.hosted-product-link');
+  if (fallback) fallback.href = product.url + (variant ? '?variant=' + variant.id : '');
+  if (variant?.image) {
+    const gallery = form.closest('.product-detail-layout')?.querySelector('[data-gallery]');
+    const source = variant.image.split('?')[0];
+    const thumb = [...(gallery?.querySelectorAll('[data-image]') || [])].find(t => t.dataset.image.split('?')[0] === source);
+    setImage(gallery, thumb?.dataset.image || variant.image);
+  }
+});
+
+document.addEventListener('submit', event => {
+  const form = event.target.closest('[data-purchase]');
+  if (!form) return;
+  event.preventDefault();
+  const variant = currentVariant(form, products.get(form.dataset.purchase));
+  const quantity = Number(form.elements.quantity.value);
+  if (!variant?.available || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) return;
+  if ((bag[variant.id] || 0) + quantity > 99) {
+    form.querySelector('.purchase-status').textContent = 'A maximum of 99 may be added per option.';
+    return;
+  }
+  bag[variant.id] = (bag[variant.id] || 0) + quantity;
+  updateBag();
+  const trigger = form.closest('#quick-panel') ? opener : form.querySelector('.purchase-button');
+  open('bag-panel', trigger);
+});
+
+const search = document.querySelector('#site-search');
+search.addEventListener('input', () => {
+  const query = search.value.trim();
+  const results = document.querySelector('#search-results');
+  if (!query) { results.innerHTML = ''; return; }
+  const matches = matchingProducts({query}).slice(0, 6);
+  results.innerHTML = matches.length ? matches.map(p =>
+    `<a class="search-result" href="${productPath(p)}"><img src="${p.image}" alt=""><span>${esc(p.name)}</span><span>${currency.format(p.price)}</span></a>`).join('')
+    : '<p>No matching gear.</p>';
+});
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-open]');
+  if (button && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+    event.preventDefault();
+    if (button.dataset.menu) selectMenu(button.dataset.menu);
+    open(button.dataset.open, button);
+  }
+  const tab = event.target.closest('.menu-tabs [data-menu]');
+  if (tab) selectMenu(tab.dataset.menu);
+  const quick = event.target.closest('[data-quick]');
+  if (quick) {
+    const product = products.get(quick.dataset.quick);
+    const variant = product.variants.find(v => v.available);
+    if (!variant) return;
+    document.querySelector('#quick-content').innerHTML =
+      `<div class="quick-product"><img src="${product.image}" alt=""><h3>${esc(product.name)}</h3></div>` + purchaseControls(product, variant);
+    open('quick-panel', quick);
+  }
+  const thumb = event.target.closest('[data-image]');
+  if (thumb) setImage(thumb.closest('[data-gallery]'), thumb.dataset.image);
+  const remove = event.target.closest('[data-remove]');
+  if (remove) {
+    delete bag[remove.dataset.remove];
+    updateBag();
+    document.querySelector('#bag-panel [data-close]').focus();
+  }
+});
