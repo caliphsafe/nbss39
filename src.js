@@ -6,6 +6,15 @@ if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
   location.replace(location.hash.slice(1));
 }
 
+const masthead = document.querySelector('.masthead');
+const noticeHeight = masthead.querySelector('.topline').offsetHeight;
+function updateNavigation() {
+  masthead.classList.toggle('pinned', window.scrollY >= noticeHeight);
+}
+updateNavigation();
+window.addEventListener('scroll', updateNavigation, {passive:true});
+window.addEventListener('pageshow', updateNavigation);
+
 const search = document.querySelector('#search');
 if (search) {
   const sort = document.querySelector('#sort');
