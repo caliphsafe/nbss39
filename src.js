@@ -63,7 +63,7 @@ contactForm?.addEventListener('submit', event => {
   event.preventDefault();
   const fields = new FormData(contactForm);
   const subject = 'NBSS inquiry from ' + fields.get('name');
-  const body = [fields.get('message'), '', fields.get('email'), fields.get('phone')].join('\n');
+  const body = [fields.get('message'), '', fields.get('email')].join('\n');
   location.href = `mailto:help@nbshipsupply.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
 

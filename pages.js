@@ -5,12 +5,11 @@ const cats = ['All', 'Tops', 'Outerwear', 'Bottoms', 'Headwear', 'Youth', 'Shop 
 const sections = [
   ['best-sellers', 'Best Sellers', () => true],
   ['hats', 'Hats', p => p.cat === 4],
-  ['thermals-and-layers', 'Thermals and Layers', p => p.cat !== 5 && /\b(thermals?|henley|long sleeve|base layer|quarter.zip|1\/4 zip|mock.neck|fleece)\b/i.test(p.merchandising)],
-  ['vintage-tees', 'Vintage Tees', p => p.cat === 1 && /\b(vintage|heritage|retro)\b/i.test(p.merchandising)],
-  ['hoodies', 'Hoodies', p => p.cat !== 5 && /\b(hoodies?|hooded)\b/i.test(p.merchandising)],
-  ['shop-goods', 'Shop Goods', p => p.cat === 6]
+  ['outerwear', 'Outerwear', p => p.cat === 2],
+  ['shirts', 'Shirts', p => p.cat === 1],
+  ['shop-goods', 'Shop Good', p => p.cat === 6]
 ];
-const sectionLink = slug => `/shop?collection=${slug}#gear`;
+const sectionLink = slug => slug === 'shop-goods' ? '/supplies' : `/shop?collection=${slug}#gear`;
 const categoryOrder = [0, 1, 3, 2, 4, 5, 6];
 const featuredHandles = new Set([
   'nbss-classic-crewneck-t-shirt', 'nbss-shackle-jogger-sweatpants',
@@ -63,9 +62,12 @@ export function shell(path, content) {
     </div>
     <div class="drawer-inner">
       <nav class="menu-links" aria-label="Main navigation">
-        ${sections.map(([slug, label]) => `<a href="${sectionLink(slug)}">${label}</a>`).join('')}
-        <a href="/about">Our Story Since 1939</a>
-        <a href="/crew-and-wholesale">Crew and Wholesale</a>
+        <a href="/">Home</a>
+        <a href="/shop">Shop</a>
+        <div class="menu-subgroup">${sections.map(([slug, label]) => `<a href="${sectionLink(slug)}">${label}</a>`).join('')}</div>
+        <a href="/about">About</a>
+        <div class="menu-subgroup"><a href="/about">Our Story</a><a href="/supplies">Supplies &amp; Chandlery</a><a href="/crew-and-wholesale">Our Crew</a></div>
+        <a href="/contact">Contact</a>
       </nav>
     </div>
   </dialog>
@@ -161,24 +163,41 @@ function waterfrontRail() {
 
 export function home() {
   return `${campaign('Made of the Ocean.', homeSlides[0], '/shop', 'h1')}
-  ${rail('From the shop', featured)}
-  ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, collectionLink(2))}
-  ${rail('Outerwear', categoryProducts(2), collectionLink(2))}
-  ${categoryTiles([1, 2], 'category-pair')}
-  ${campaign('From the shop', homeSlides[1], '/shop')}
-  ${rail('From the shop', [...categoryProducts(1), ...categoryProducts(3)].slice(0, 4))}
-  ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, collectionLink(4))}
-  ${rail('Headwear', categoryProducts(4), collectionLink(4))}
-  ${campaign('Youth', homeSlides[2], collectionLink(5))}
-  ${rail('Youth', categoryProducts(5), collectionLink(5))}
-  ${categoryTiles([3, 5], 'category-pair')}
-  ${waterfrontRail()}
+  ${rail('Best Sellers', catalog.slice(0, 4), sectionLink('best-sellers'))}
+  ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, sectionLink('hats'))}
+  ${rail('Hats', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
+  <section class="shop-explore">
+    <h2>Shop by category</h2>
+    <div class="category-tiles">${sections.map(([slug, label], index) => {
+      const images = [
+        [homeSlides[1].src, homeSlides[1].alt],
+        ['/images/headwear.jpg', 'An NBSS cap'],
+        ['/images/outerwear.jpg', 'Foul-weather outerwear'],
+        ['/images/tops.jpg', 'NBSS apparel'],
+        [imagePath(2252), 'Tools and hardware inside the chandlery']
+      ];
+      const [src, alt] = images[index];
+      return `<a class="category-tile" href="${sectionLink(slug)}">${photo(src, alt)}<span>${label}</span></a>`;
+    }).join('')}</div>
+  </section>
+  ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, sectionLink('outerwear'))}
+  ${rail('Outerwear', categoryProducts(2).slice(0, 4), sectionLink('outerwear'))}
   <section class="home-story">
     ${photo(imagePath(1629), 'Front Street and the New Bedford waterfront at dusk')}
     <div class="editorial-content"><p class="eyebrow">108 Front Street · Since 1939</p><h2>For the working waterfront.</h2>
       <p>For three generations, crews have stopped here before heading out. The shop is still on Front Street.</p>
       <a class="text-link" href="/about">Read our story ${arrow}</a>
     </div>
+  </section>
+  <section class="section newsletter">
+    <h2>Join the mailing list</h2><p>New gear and news from Front Street.</p>
+    <form method="post" action="${base}/contact#contact_form">
+      <input type="hidden" name="form_type" value="customer">
+      <input type="hidden" name="utf8" value="✓">
+      <input type="hidden" name="contact[tags]" value="newsletter">
+      <label for="newsletter-email">Email address</label>
+      <div class="search-input"><input id="newsletter-email" name="contact[email]" type="email" autocomplete="email" required><button class="button">Sign up</button></div>
+    </form>
   </section>`;
 }
 
@@ -186,7 +205,7 @@ export function wholesale() {
   const subject = encodeURIComponent('NBSS Crew and Wholesale inquiry');
   const body = encodeURIComponent('Boat, crew, or shop name:\nContact name and phone:\nItems and quantities:\nSizes (if known):\nDate needed:\nPickup or shipping ZIP code:\n');
   return `<section class="editorial contact-intro">
-    <div class="editorial-content"><h1>Crew and Wholesale</h1><p>Outfit your boat, crew, or shop with New Bedford Ship Supply.</p></div>
+    <div class="editorial-content"><h1>Our Crew</h1><p>Some of the people behind the Front Street counter have spent more than 40 years serving the fleet. Bring us a question about a piece of gear or a list for the whole boat.</p></div>
     ${photo(imagePath(1926), 'Fishing boats moored in New Bedford', '', true)}
   </section>
   <section class="section contact-body">
@@ -298,26 +317,42 @@ export function about() {
   return `<section class="editorial about-intro">
     ${photo(imagePath(1001), 'The New Bedford Ship Supply chandlery on Front Street', '', true)}
     <div class="editorial-content">
-      <p class="eyebrow">New Bedford · Since 1939</p><h1>Before the boats<br>go out.</h1>
-      <p>For three generations, crews have stopped at 108 Front Street to get ready for the water.</p>
+      <p class="eyebrow">Our Story</p><h1>Before the boats go out.</h1>
+      <p>On a stretch of Front Street beside Pier 3, a New Bedford chandlery has spent generations helping the fishing fleet get ready for sea.</p>
     </div>
   </section>
-  <section class="section history-story" id="heritage">
-    <div><p class="eyebrow">The chandlery</p><h2>Everything for the trip.</h2>
-      <p>A boat getting ready to head out needs enough rope, the right gear and tools, and food for the crew. A chandlery brings all of that together. Its name goes back to candle making, long before the job came to mean outfitting a ship.</p>
-      <p>We’ve been doing that work on Front Street since 1939. Every trip starts at the dock, and what the crew takes with them matters once they’re out there.</p></div>
-    <div class="history-figures">
-      <figure>${photo('/images/history-hero.jpg', 'Shackles and rigging in the chandlery')}<figcaption>Inside the chandlery</figcaption></figure>
-      <figure>${photo(imagePath(2201), 'Framed archival photograph inside New Bedford Ship Supply')}<figcaption>From the shop wall</figcaption></figure>
+  <article class="section story-article">
+    <p>A fishing trip begins with a list. There is gear to replace, a deck to outfit and a crew that needs to stay dry. On New Bedford’s waterfront, many of those errands lead to one address, 108 Front Street. It is the home of New Bedford Ship Supply, a chandlery that traces its roots to the 1930s and remains in its third generation of ownership.</p>
+    <h2>A fisherman comes ashore</h2>
+    <p>Rasmus Tonnessen knew the waterfront from the deck of a boat. Born in Åkrehamn, Norway, he came to the United States in 1929 and settled first in Brooklyn. He had visited New Bedford as a fisherman before moving to the area in the early 1930s. He married Sarah Ellis, a local woman, and went on to establish New Bedford Ship Supply.</p>
+    <p>New Bedford was becoming a different kind of port. The whaling era was winding down, and commercial fishing was gathering strength. By the late 1930s, the city was a center of the growing sea scallop fishery. Boats that worked Georges Bank were landing more of their catch at home, where buyers and processors could receive it. Ice, trucking and refrigeration extended the reach of the catch once it came ashore.</p>
+    <figure>${photo(imagePath(2201), 'Framed archival photograph inside New Bedford Ship Supply')}<figcaption>An archival photograph displayed inside the shop.</figcaption></figure>
+    <h2 id="heritage">The work behind a working port</h2>
+    <p>A chandlery once supplied candles. Over time, the word came to mean a shop that outfits a vessel for the voyage. At New Bedford Ship Supply, that means the things crews need before they cast off, from rope and rigging to safety equipment, deck clothing and cleaning supplies. At the counter, a customer can describe a job and talk through what belongs on the boat.</p>
+    <p>Tonnessen became known for helping fishermen get their start, according to a 1994 <cite>Standard-Times</cite> account. That year, the city began work on a waterfront park named in his honor. The park recorded one part of his place in the city. The shop carried on the day-to-day work that put him there.</p>
+    <h2>The next trip</h2>
+    <p>New Bedford Ship Supply says some of its staff have spent more than 40 years serving the fleet. Their experience links the store’s beginnings to what happens at the counter today. A customer can come in for a pair of deck boots, ask about an unfamiliar piece of rigging or bring in an order for an entire crew.</p>
+    <p>You can still find the chandlery beside Pier 3. What people carry out the door might look different from what the first customers bought, but the errand is familiar. There is a boat in the harbor, and it has another trip to make.</p>
+    <div class="story-sources"><h2>Sources</h2><ul>
+      <li><a href="${base}/pages/our-history">New Bedford Ship Supply, Our History</a></li>
+      <li><a href="https://fishingheritagecenter.org/exhibits/industry-timeline/">New Bedford Fishing Heritage Center, Industry Timeline</a></li>
+      <li><a href="https://www.govinfo.gov/content/pkg/CHRG-103hhrg83723/pdf/CHRG-103hhrg83723.pdf#page=71">Jack Stewardson, <cite>New Bedford Standard-Times</cite>, May 14, 1994, as reproduced in the congressional record</a></li>
+    </ul></div>
+    <a class="text-link" href="/supplies">Explore the chandlery ${arrow}</a>
+  </article>`;
+}
+
+export function supplies() {
+  return `<section class="editorial about-intro">
+    ${photo('/images/history-hero.jpg', 'Rigging and hardware inside the NBSS chandlery', '', true)}
+    <div class="editorial-content"><p class="eyebrow">Shop Good</p><h1>Supplies &amp; Chandlery</h1>
+      <p>Outfit your boat for the next trip. Find rope and rigging, safety gear, deckwear, boat parts and cleaning supplies at the Front Street chandlery.</p>
+      <a class="text-link" href="/contact">Contact the chandlery ${arrow}</a>
     </div>
   </section>
-  <section class="editorial history-crew">
-    ${photo(imagePath(2053), 'The wood-paneled office at New Bedford Ship Supply')}
-    <div class="editorial-content">
-      <p class="eyebrow">The people behind the counter</p><h2>Decades of experience.</h2>
-      <p>Some of the people behind our counter have spent more than 40 years serving the fleet. When a customer comes in with a question about a piece of gear, that experience is what they’re coming for.</p>
-      <a class="text-link" href="/contact">Come see us ${arrow}</a>
-    </div>
+  <section class="section contact-body">
+    <div><h2>For the boat and crew</h2><p>Bring your list or tell us what you’re working on. Call ahead if you’re looking for a specific item.</p></div>
+    <div class="contact-direct"><h2>Visit by Pier 3</h2><address>108 Front Street<br>New Bedford, MA 02740</address><a href="tel:+15089942961">(508) 994-2961</a><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a></div>
   </section>`;
 }
 
@@ -374,10 +409,9 @@ export function contact() {
       <h3>Call or email</h3><a href="tel:+15089942961">(508) 994-2961</a><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a>
     </div>
     <form id="contact-form">
-      <h2>Write to us.</h2>
+      <h2>Send an inquiry</h2>
       <div class="contact-fields"><label>Your name<input name="name" required autocomplete="name"></label>
       <label>Email address<input name="email" type="email" required autocomplete="email"></label></div>
-      <label>Phone number (optional)<input name="phone" type="tel" autocomplete="tel"></label>
       <label>Message<textarea name="message" required rows="5"></textarea></label>
       <button class="button" type="submit">Open email draft ${arrow}</button>
       <p>Review and send your message in your email app.</p>
