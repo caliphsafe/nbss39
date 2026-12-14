@@ -1,3 +1,5 @@
+import shopify from './shopify-config.js';
+import {checkoutUrl} from './shopify.js';
 import catalog from './catalog.js';
 import {base, currency, esc, productPath, purchaseControls} from './pages.js';
 
@@ -65,10 +67,26 @@ function updateBag() {
   }).join('');
   const permalink = base + '/cart/' + lines.map(([id, quantity]) => id + ':' + quantity).join(',') + '?storefront=true';
   bagContent.innerHTML = `${items}<div class="bag-summary"><p><strong>Subtotal</strong> <span>${currency.format(subtotal)}</span></p>
-    ${available ? `<a class="button" href="${permalink}">Continue to Shopify checkout</a>` : '<p>Remove unavailable items to continue.</p>'}
+    ${available ? (shopify ? '<button class="button" type="button" data-checkout>Continue to Shopify checkout</button><p role="status" data-checkout-status></p>' : `<a class="button" href="${permalink}">Continue to Shopify checkout</a>`) : '<p>Remove unavailable items to continue.</p>'}
     <small>Shopify confirms availability and final totals.</small></div>`;
 }
 updateBag();
+bagContent.addEventListener('click', async event => {
+  const button = event.target.closest('[data-checkout]');
+  if (!button || button.disabled) return;
+  const entries = Object.entries(bag);
+  const status = bagContent.querySelector('[data-checkout-status]');
+  button.disabled = true;
+  status.textContent = 'Opening Shopify checkout…';
+  try {
+    const url = await checkoutUrl(shopify, entries);
+    if (button.isConnected) location.assign(url);
+  } catch (error) {
+    status.textContent = `Unable to open checkout. ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
 bagContent.addEventListener('change', event => {
   const input = event.target.closest('[data-quantity]');
   if (!input) return;

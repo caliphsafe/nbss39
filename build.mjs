@@ -1,17 +1,30 @@
 import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {syncCatalog} from './shopify.js';
 
 const dist = 'dist';
 const site = process.env.NBSS_SITE_URL || 'https://nbss39.vercel.app';
-const catalog = JSON.parse(await readFile('public/catalog.json', 'utf8'));
+const config = {
+  domain: process.env.SHOPIFY_STORE_DOMAIN?.trim().toLowerCase(),
+  token: process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN?.trim()
+};
+if ((config.domain || config.token || process.env.VERCEL_ENV === 'production') &&
+    (!/^[a-z0-9-]+\.myshopify\.com$/.test(config.domain || '') ||
+      !config.token || /^shp/i.test(config.token))) {
+  throw new Error('Set the Shopify store hostname and public Storefront API access token.');
+}
+const savedCatalog = JSON.parse(await readFile('public/catalog.json', 'utf8'));
+const catalog = config.token ? await syncCatalog(config, savedCatalog) : savedCatalog;
+if (config.token) console.log(`Synced ${catalog.length} NBSS products from Shopify.`);
 await rm(dist, {recursive: true, force: true});
 await cp('public', dist, {recursive: true});
 for (const file of ['tops.jpg', 'bottoms.jpg', 'headwear.jpg', 'outerwear.jpg', 'youth.jpg']) {
   await cp(file, join(dist, 'images', file));
 }
-for (const file of ['src.js', 'style.css', 'pages.js', 'commerce.js']) await cp(file, join(dist, file));
+for (const file of ['src.js', 'style.css', 'pages.js', 'commerce.js', 'shopify.js']) await cp(file, join(dist, file));
 await writeFile(join(dist, 'catalog.js'), `export default ${JSON.stringify(catalog)};\n`);
 
+await writeFile(join(dist, 'shopify-config.js'), `export default ${JSON.stringify(config.token ? config : null)};\n`);
 const {shell, home, shop, searchPage, about, contact, product, gearBackdrop, homeSlides} = await import('./dist/pages.js');
 const template = await readFile('index.html', 'utf8');
 const encode = value => String(value).replace(/[&<>"']/g, char =>
