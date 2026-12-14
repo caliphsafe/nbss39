@@ -166,6 +166,8 @@ export function home() {
   ${rail('Best Sellers', catalog.slice(0, 4), sectionLink('best-sellers'))}
   ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, sectionLink('hats'))}
   ${rail('Hats', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
+  ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, sectionLink('outerwear'))}
+  ${rail('Outerwear', categoryProducts(2).slice(0, 4), sectionLink('outerwear'))}
   <section class="shop-explore">
     <h2>Shop by category</h2>
     <div class="category-tiles">${sections.map(([slug, label], index) => {
@@ -180,12 +182,16 @@ export function home() {
       return `<a class="category-tile" href="${sectionLink(slug)}">${photo(src, alt)}<span>${label}</span></a>`;
     }).join('')}</div>
   </section>
-  ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, sectionLink('outerwear'))}
-  ${rail('Outerwear', categoryProducts(2).slice(0, 4), sectionLink('outerwear'))}
-  <section class="home-story">
-    ${photo(imagePath(1629), 'Front Street and the New Bedford waterfront at dusk')}
-    <div class="editorial-content"><p class="eyebrow">108 Front Street · Since 1939</p><h2>For the working waterfront.</h2>
-      <p>For three generations, crews have stopped here before heading out. The shop is still on Front Street.</p>
+  <section class="home-story" aria-labelledby="home-story-title">
+    <figure class="home-story-image">
+      ${photo(imagePath(1629), 'Front Street and the New Bedford waterfront at dusk')}
+      <figcaption>Front Street, New Bedford</figcaption>
+    </figure>
+    <div class="editorial-content">
+      <p class="eyebrow">New Bedford, Massachusetts · Since 1939</p>
+      <h2 id="home-story-title">For the working waterfront.</h2>
+      <p>Norwegian-born fisherman Rasmus Tonnessen founded New Bedford Ship Supply as the city’s scallop fleet was growing. At the Front Street chandlery, crews could outfit their boats before heading back out to sea.</p>
+      <p>Three generations later, the shop still serves the fleet beside Pier 3 at 108 Front Street, with rope, rigging, safety gear and clothing for the deck.</p>
       <a class="text-link" href="/about">Read our story ${arrow}</a>
     </div>
   </section>

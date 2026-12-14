@@ -100,11 +100,15 @@ button:disabled { opacity:.55;cursor:not-allowed }
 .editorial-content .eyebrow,.history-story .eyebrow { margin-bottom:14px;color:var(--navy) }
 .editorial-content p:not(.eyebrow),.history-story p:not(.eyebrow) { max-width:44ch;margin-top:16px }
 .editorial-content .text-link { margin-top:18px }
-.home-story { display:grid;align-items:center;grid-template-columns:repeat(2,minmax(0,1fr));gap:72px;padding:64px var(--edge) }
-.home-story .photo { aspect-ratio:10/11 }
-.home-story .photo img { object-position:46% center }
-.home-story .editorial-content { padding:0;max-width:440px }
-.home-story h2 { font:400 clamp(25px,3vw,48px)/1.12 var(--font) }
+.home-story { display:grid;align-items:center;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,60px);margin:clamp(28px,4vw,56px) var(--edge);padding:clamp(18px,3vw,42px);background:var(--ink);color:var(--paper) }
+.home-story-image { position:relative;margin:0 }
+.home-story-image .photo { aspect-ratio:4/3 }
+.home-story-image img { object-position:46% center }
+.home-story-image figcaption { position:absolute;bottom:0;left:0;padding:8px 12px;background:var(--ink);color:var(--paper);font-size:11px }
+.home-story .editorial-content { padding:0;max-width:50ch }
+.home-story .editorial-content .eyebrow { color:var(--line);margin-bottom:10px }
+.home-story .editorial-content p:not(.eyebrow) { margin-top:12px }
+.home-story h2 { font:400 clamp(28px,3.5vw,52px)/1.08 var(--font) }
 .collection-hero { height:calc(100svh - 96px) }
 .collection-hero h1 { position:absolute;inset:auto var(--edge) 28px;text-align:center;font:700 clamp(26px,4vw,52px)/1 var(--font);letter-spacing:.08em;text-transform:uppercase;z-index:1 }
 .shop-catalog { padding:56px var(--edge) }
@@ -227,7 +231,8 @@ textarea { resize:vertical }
   .category-tiles { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .category-pair { grid-template-columns:1fr;padding-block:12px }
   .waterfront-images { grid-auto-columns:43% }
-  .home-story { grid-template-columns:1fr;gap:28px;padding:44px var(--edge) }
+  .home-story { grid-template-columns:1fr;gap:18px;padding:16px }
+  .home-story-image .photo { aspect-ratio:16/10 }
   .collection-hero h1 { bottom:20px }
   .shop-catalog { padding:40px var(--edge) }
   .shop-crumb { display:none }
