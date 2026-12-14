@@ -1,5 +1,5 @@
 import './commerce.js';
-import {card, matchingProducts, results, shopLink, shopState} from './pages.js';
+import {card, collectionLabel, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
@@ -7,9 +7,8 @@ if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
 }
 
 const masthead = document.querySelector('.masthead');
-const noticeHeight = masthead.querySelector('.topline').offsetHeight;
 function updateNavigation() {
-  masthead.classList.toggle('pinned', window.scrollY >= noticeHeight);
+  masthead.classList.toggle('pinned', window.scrollY > 0);
 }
 updateNavigation();
 window.addEventListener('scroll', updateNavigation, {passive:true});
@@ -26,12 +25,13 @@ if (search) {
     for (const category of categories) {
       const id = Number(category.dataset.category);
       const active = id === state.category;
-      category.href = shopLink({...state, category: id}) + "#gear";
+      category.href = shopLink({...state, category: id, collection: ''}) + "#gear";
       category.classList.toggle('active', active);
       if (active) category.setAttribute('aria-current', 'page');
       else category.removeAttribute('aria-current');
     }
-    document.querySelector('#active-category').textContent = state.category ? categories.find(a => Number(a.dataset.category) === state.category).textContent : 'Gear';
+    document.querySelector('#active-category').textContent = state.category ? categories.find(a => Number(a.dataset.category) === state.category).textContent : collectionLabel(state.collection) || 'Gear';
+    document.querySelector('#shop-title').textContent = collectionLabel(state.collection) || 'Shop all';
     document.querySelector('#result-count').textContent = `${matchingProducts(state).length} products`;
     document.querySelector('#results').innerHTML = results(state);
   };
@@ -41,8 +41,8 @@ if (search) {
       event.preventDefault();
       const state = shopState(location.search);
       const next = Number(category.dataset.category);
-      if (state.category === next) return;
-      history.pushState(null, '', shopLink({...state, category: next}) + '#gear');
+      if (state.category === next && !state.collection) return;
+      history.pushState(null, '', shopLink({...state, category: next, collection: ''}) + '#gear');
       update();
     });
   }

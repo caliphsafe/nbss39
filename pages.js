@@ -1,8 +1,17 @@
 import catalog from './catalog.js';
 
 export const base = 'https://nbshipsupply.com';
-const cats = ['All', 'Tops', 'Outerwear', 'Bottoms', 'Headwear', 'Youth'];
-const categoryOrder = [0, 1, 3, 2, 4, 5];
+const cats = ['All', 'Tops', 'Outerwear', 'Bottoms', 'Headwear', 'Youth', 'Shop Goods'];
+const sections = [
+  ['best-sellers', 'Best Sellers', () => true],
+  ['hats', 'Hats', p => p.cat === 4],
+  ['thermals-and-layers', 'Thermals and Layers', p => p.cat !== 5 && /\b(thermals?|henley|long sleeve|base layer|quarter.zip|1\/4 zip|mock.neck|fleece)\b/i.test(p.merchandising)],
+  ['vintage-tees', 'Vintage Tees', p => p.cat === 1 && /\b(vintage|heritage|retro)\b/i.test(p.merchandising)],
+  ['hoodies', 'Hoodies', p => p.cat !== 5 && /\b(hoodies?|hooded)\b/i.test(p.merchandising)],
+  ['shop-goods', 'Shop Goods', p => p.cat === 6]
+];
+const sectionLink = slug => `/shop?collection=${slug}#gear`;
+const categoryOrder = [0, 1, 3, 2, 4, 5, 6];
 const featuredHandles = new Set([
   'nbss-classic-crewneck-t-shirt', 'nbss-shackle-jogger-sweatpants',
   'nbss-x-carhartt-rain-defender-hoodie', 'nbss-shackle-trucker-hat-in-navy'
@@ -34,10 +43,10 @@ const close = `<button type="button" class="icon-button" data-close aria-label="
 const drawer = (id, title, body, side = 'right') => `<dialog class="drawer drawer-${side}" id="${id}" aria-labelledby="${id}-title"><div class="drawer-bar"><h2 id="${id}-title">${title}</h2>${close}</div>${body}</dialog>`;
 
 export function shell(path, content) {
-  return `<div class="masthead${path === '/' ? ' masthead-overlay' : ''}"><div class="topline">Free shipping on all orders</div>
+  return `<div class="masthead${path === '/' ? ' masthead-overlay' : ''}">
   <header class="site-header">
     <div class="header-menu">
-      <button class="icon-button" type="button" data-open="menu-panel" data-menu="shop" aria-label="Open menu">${menuIcon}</button>
+      <button class="icon-button" type="button" data-open="menu-panel" aria-label="Open menu">${menuIcon}</button>
     </div>
     <a class="brand" href="/" aria-label="New Bedford Ship Supply home">${logo}</a>
     <div class="header-tools">
@@ -50,16 +59,13 @@ export function shell(path, content) {
   <dialog class="drawer drawer-left" id="menu-panel" aria-labelledby="menu-panel-title">
     <div class="drawer-bar">
       <h2 class="visually-hidden" id="menu-panel-title">Browse NBSS</h2>
-      <div class="menu-tabs" aria-label="Browse sections"><button type="button" data-menu="shop" aria-pressed="true">Shop</button><button type="button" data-menu="explore" aria-pressed="false">Explore</button></div>
       ${close}
     </div>
     <div class="drawer-inner">
-      <nav class="menu-links" data-menu-content="shop" aria-label="Shop navigation">
-        <a href="/shop#gear">Shop all</a>
-        <h3>Shop by category</h3><div class="menu-group">${categoryOrder.slice(1).map(id => `<a href="${link(id)}#gear">${cats[id]}</a>`).join('')}</div>
-      </nav>
-      <nav class="menu-links" data-menu-content="explore" aria-label="Explore navigation" hidden>
-        <a href="/">Home</a><a href="/about">Our story</a><a href="/about#heritage">Maritime heritage</a><a href="/contact">Contact</a><a href="/contact#visit">Visit us</a><a href="${base}/policies/refund-policy">Returns</a>
+      <nav class="menu-links" aria-label="Main navigation">
+        ${sections.map(([slug, label]) => `<a href="${sectionLink(slug)}">${label}</a>`).join('')}
+        <a href="/about">Our Story Since 1939</a>
+        <a href="/crew-and-wholesale">Crew and Wholesale</a>
       </nav>
     </div>
   </dialog>
@@ -69,7 +75,7 @@ export function shell(path, content) {
   <footer class="site-footer">
     <div class="footer-main">
       <div><a href="/" aria-label="NBSS home">${logo}</a><p>New Bedford, Massachusetts<br>On Front Street since 1939.</p></div>
-      <div><h2>Explore</h2><a href="/shop">Shop all gear</a><a href="/about">Our story</a><a href="/contact">Visit or contact us</a></div>
+      <div><h2>Explore</h2><a href="/shop">Shop all gear</a><a href="/about">Our Story Since 1939</a><a href="/crew-and-wholesale">Crew and Wholesale</a><a href="/contact">Visit or contact us</a></div>
       <div><h2>Customer care</h2><a href="${base}/policies/refund-policy">Returns</a><a href="${base}/policies/privacy-policy">Privacy</a><a href="${base}/policies/terms-of-service">Terms</a><a href="${base}/policies/contact-information">Contact information</a></div>
       <div><h2>Find us</h2><p>108 Front Street<br>New Bedford, MA 02740</p><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a><a href="tel:+15089942961">(508) 994-2961</a></div>
     </div>
@@ -124,10 +130,11 @@ function campaign(title, image, href, heading = 'h2') {
 
 const categoryProducts = category => catalog.filter(p => p.cat === category);
 const featured = catalog.filter(p => featuredHandles.has(p.handle));
+export const collectionLabel = slug => sections.find(([key]) => key === slug)?.[1];
 const collectionLink = category => link(category) + '#gear';
 
 function rail(title, products, href = '/shop#gear') {
-  return `<section class="campaign-rail" aria-label="${title}"><div class="product-grid">${products.map(card).join('')}</div>
+  return `<section class="campaign-rail" aria-label="${title}"><h2 class="rail-title">${title}</h2>${products.length ? `<div class="product-grid">${products.map(card).join('')}</div>` : '<p class="rail-empty">Check back for new arrivals.</p>'}
     <div class="rail-footer"><a class="text-link" href="${href}">View all</a></div></section>`;
 }
 
@@ -154,23 +161,41 @@ function waterfrontRail() {
 
 export function home() {
   return `${campaign('Made of the Ocean.', homeSlides[0], '/shop', 'h1')}
-  ${rail('From the shop', featured)}
-  ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, collectionLink(2))}
-  ${rail('Outerwear', categoryProducts(2), collectionLink(2))}
-  ${categoryTiles([1, 2], 'category-pair')}
-  ${campaign('From the shop', homeSlides[1], '/shop')}
-  ${rail('From the shop', [...categoryProducts(1), ...categoryProducts(3)].slice(0, 4))}
-  ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, collectionLink(4))}
-  ${rail('Headwear', categoryProducts(4), collectionLink(4))}
-  ${campaign('Youth', homeSlides[2], collectionLink(5))}
-  ${rail('Youth', categoryProducts(5), collectionLink(5))}
-  ${categoryTiles([3, 5], 'category-pair')}
-  ${waterfrontRail()}
+  ${sections.filter(([slug]) => slug !== 'hoodies').map(([slug, title]) =>
+    rail(title, matchingProducts({collection:slug}).slice(0, 8), sectionLink(slug))).join('')}
   <section class="home-story">
     ${photo(imagePath(1629), 'Front Street and the New Bedford waterfront at dusk')}
     <div class="editorial-content"><p class="eyebrow">108 Front Street · Since 1939</p><h2>For the working waterfront.</h2>
       <p>For three generations, crews have stopped here before heading out. The shop is still on Front Street.</p>
       <a class="text-link" href="/about">Read our story ${arrow}</a>
+    </div>
+  </section>
+  <section class="section newsletter">
+    <h2>Get NBSS updates</h2><p>New gear and news from Front Street.</p>
+    <form method="post" action="${base}/contact#contact_form">
+      <input type="hidden" name="form_type" value="customer">
+      <input type="hidden" name="utf8" value="✓">
+      <input type="hidden" name="contact[tags]" value="newsletter">
+      <label for="newsletter-email">Email address</label>
+      <div class="search-input"><input id="newsletter-email" name="contact[email]" type="email" autocomplete="email" required><button class="button">Sign up</button></div>
+    </form>
+  </section>`;
+}
+
+export function wholesale() {
+  const subject = encodeURIComponent('NBSS Crew and Wholesale inquiry');
+  const body = encodeURIComponent('Boat, crew, or shop name:\nContact name and phone:\nItems and quantities:\nSizes (if known):\nDate needed:\nPickup or shipping ZIP code:\n');
+  return `<section class="editorial contact-intro">
+    <div class="editorial-content"><h1>Crew and Wholesale</h1><p>Outfit your boat, crew, or shop with New Bedford Ship Supply.</p></div>
+    ${photo(imagePath(1926), 'Fishing boats moored in New Bedford', '', true)}
+  </section>
+  <section class="section contact-body">
+    <div><h2>Ordering for the whole team</h2>
+      <ol><li>Send your boat, crew, or shop name and the gear you need.</li><li>Include quantities, sizes, and your target date. Let us know if you need shipping or plan to pick up in New Bedford.</li><li>We’ll follow up to confirm availability, pricing, and how to place the order.</li></ol>
+    </div>
+    <div class="contact-direct"><h2>Start an order</h2>
+      <a class="button" href="mailto:help@nbshipsupply.com?subject=${subject}&amp;body=${body}">Email a crew or wholesale inquiry</a>
+      <p>Prefer to call? <a href="tel:+15089942961">(508) 994-2961</a></p>
     </div>
   </section>`;
 }
@@ -181,7 +206,7 @@ export function shop(state = {}) {
   const {category = 0, query = ''} = state;
   return `<section class="collection-hero">
     ${photo(gearBackdrop, 'New Bedford waterfront', '', true)}
-    <h1>Shop all</h1>
+    <h1 id="shop-title">Shop all</h1>
   </section><section class="shop-catalog" id="gear" aria-label="Apparel and accessories from New Bedford.">
     <div class="shop-toolbar">
       <div class="shop-crumb"><a href="/shop#gear">Shop all</a><span aria-hidden="true">›</span><span id="active-category">Gear</span></div>
@@ -213,9 +238,10 @@ export function searchPage() {
   </section>`;
 }
 
-export function matchingProducts({category = 0, query = '', sort = 'featured'} = {}) {
+export function matchingProducts({category = 0, collection = '', query = '', sort = 'featured'} = {}) {
   const words = query.trim().toLowerCase().split(/\s+/);
-  const list = catalog.filter(p => (!category || p.cat === category) &&
+  const section = sections.find(([slug]) => slug === collection);
+  const list = catalog.filter(p => (!category || p.cat === category) && (!section || section[2](p)) &&
     words.every(word => [p.name, cats[p.cat], ...p.variants.map(v => v.name)].join(' ').toLowerCase().includes(word)));
   if (sort === 'low') list.sort((a,b) => a.price - b.price);
   if (sort === 'high') list.sort((a,b) => b.price - a.price);
@@ -228,14 +254,16 @@ export function shopState(search) {
   const category = Number(params.get('category'));
   const sort = params.get('sort');
   return {
+    collection: sections.find(([slug]) => slug === params.get('collection'))?.[0] || '',
     category: Number.isInteger(category) && cats[category] ? category : 0,
     query: params.get('q') || '',
     sort: ['low','high','name'].includes(sort) ? sort : 'featured'
   };
 }
 
-export function shopLink({category, query, sort}) {
+export function shopLink({category, collection, query, sort}) {
   const params = new URLSearchParams();
+  if (collection) params.set('collection', collection);
   if (category) params.set('category', category);
   if (query) params.set('q', query);
   if (sort && sort !== 'featured') params.set('sort', sort);
@@ -253,8 +281,8 @@ function productSection(title, products) {
 export function results(state, now = Date.now()) {
   const list = matchingProducts(state);
   if (!list.length) return '<p>No matching products. Try another search.</p>';
-  if (state.category || state.query?.trim() || (state.sort && state.sort !== 'featured')) {
-    return productSection(state.category ? cats[state.category] : 'Gear', list);
+  if (state.collection || state.category || state.query?.trim() || (state.sort && state.sort !== 'featured')) {
+    return productSection(sections.find(([slug]) => slug === state.collection)?.[1] || (state.category ? cats[state.category] : 'Gear'), list);
   }
   const cutoff = now - 30 * 24 * 60 * 60 * 1000;
   const arrivals = list.filter(p => {

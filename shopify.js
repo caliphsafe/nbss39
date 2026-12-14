@@ -25,6 +25,7 @@ function category(product) {
   if (/\b(pants|bottoms|joggers?|shorts|sweatpants|trousers|jeans|leggings)\b/.test(text)) return 3;
   if (/\b(outerwear|jackets?|hooded|hoodies?|sweatshirts?|fleeces?|vests?|zip|pullovers?|windbreakers?)\b/.test(text)) return 2;
   if (/\b(tops?|t-shirts?|tees?|shirts?|henleys?|polos?|tank top|long sleeve)\b/.test(text)) return 1;
+  if (/\b(shop goods|accessories|stickers?|patches?|decals?|mugs?|drinkware|keychains?|totes?)\b/.test(text)) return 6;
   return null;
 }
 
@@ -33,7 +34,7 @@ export async function syncCatalog(config) {
   let after = null;
   while (true) {
     const {products} = await shopifyRequest(config, `query Catalog($after: String) {
-      products(first: 12, after: $after) {
+      products(first: 12, after: $after, sortKey: BEST_SELLING) {
         nodes { ${productFields} } pageInfo { endCursor hasNextPage }
       }
     }`, {after});
@@ -67,7 +68,7 @@ export async function syncCatalog(config) {
       if (!variants.length) continue;
       const price = Math.min(...variants.map(variant => variant.price));
       catalog.push({
-        handle:product.handle, cat, name:product.title, options, variants, price,
+        handle:product.handle, cat, merchandising:[product.title, product.productType, ...product.tags].join(' '), name:product.title, options, variants, price,
         image:product.featuredImage?.url || '/images/nbss-logo.png',
         url:'https://nbshipsupply.com/products/' + product.handle,
         publishedAt:product.createdAt,

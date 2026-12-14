@@ -12,13 +12,6 @@ if (!bag || typeof bag !== 'object' || Array.isArray(bag)) bag = {};
 bag = Object.fromEntries(Object.entries(bag).filter(([id, quantity]) =>
   variants.has(id) && Number.isInteger(quantity) && quantity > 0 && quantity <= 99));
 
-function selectMenu(name) {
-  for (const tab of document.querySelectorAll('.menu-tabs [data-menu]')) {
-    tab.setAttribute('aria-pressed', String(tab.dataset.menu === name));
-  }
-  for (const group of document.querySelectorAll('[data-menu-content]')) group.hidden = group.dataset.menuContent !== name;
-}
-
 let opener;
 function open(id, trigger) {
   for (const panel of document.querySelectorAll('dialog[open]')) panel.close();
@@ -157,11 +150,8 @@ document.addEventListener('click', event => {
   const button = event.target.closest('[data-open]');
   if (button && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
     event.preventDefault();
-    if (button.dataset.menu) selectMenu(button.dataset.menu);
     open(button.dataset.open, button);
   }
-  const tab = event.target.closest('.menu-tabs [data-menu]');
-  if (tab) selectMenu(tab.dataset.menu);
   const quick = event.target.closest('[data-quick]');
   if (quick) {
     const product = products.get(quick.dataset.quick);
