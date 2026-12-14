@@ -134,7 +134,7 @@ export const collectionLabel = slug => sections.find(([key]) => key === slug)?.[
 const collectionLink = category => link(category) + '#gear';
 
 function rail(title, products, href = '/shop#gear') {
-  return `<section class="campaign-rail" aria-label="${title}"><h2 class="rail-title">${title}</h2>${products.length ? `<div class="product-grid">${products.map(card).join('')}</div>` : '<p class="rail-empty">Check back for new arrivals.</p>'}
+  return `<section class="campaign-rail" aria-label="${title}"><div class="product-grid">${products.map(card).join('')}</div>
     <div class="rail-footer"><a class="text-link" href="${href}">View all</a></div></section>`;
 }
 
@@ -161,24 +161,24 @@ function waterfrontRail() {
 
 export function home() {
   return `${campaign('Made of the Ocean.', homeSlides[0], '/shop', 'h1')}
-  ${sections.filter(([slug]) => slug !== 'hoodies').map(([slug, title]) =>
-    rail(title, matchingProducts({collection:slug}).slice(0, 8), sectionLink(slug))).join('')}
+  ${rail('From the shop', featured)}
+  ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, collectionLink(2))}
+  ${rail('Outerwear', categoryProducts(2), collectionLink(2))}
+  ${categoryTiles([1, 2], 'category-pair')}
+  ${campaign('From the shop', homeSlides[1], '/shop')}
+  ${rail('From the shop', [...categoryProducts(1), ...categoryProducts(3)].slice(0, 4))}
+  ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, collectionLink(4))}
+  ${rail('Headwear', categoryProducts(4), collectionLink(4))}
+  ${campaign('Youth', homeSlides[2], collectionLink(5))}
+  ${rail('Youth', categoryProducts(5), collectionLink(5))}
+  ${categoryTiles([3, 5], 'category-pair')}
+  ${waterfrontRail()}
   <section class="home-story">
     ${photo(imagePath(1629), 'Front Street and the New Bedford waterfront at dusk')}
     <div class="editorial-content"><p class="eyebrow">108 Front Street · Since 1939</p><h2>For the working waterfront.</h2>
       <p>For three generations, crews have stopped here before heading out. The shop is still on Front Street.</p>
       <a class="text-link" href="/about">Read our story ${arrow}</a>
     </div>
-  </section>
-  <section class="section newsletter">
-    <h2>Get NBSS updates</h2><p>New gear and news from Front Street.</p>
-    <form method="post" action="${base}/contact#contact_form">
-      <input type="hidden" name="form_type" value="customer">
-      <input type="hidden" name="utf8" value="✓">
-      <input type="hidden" name="contact[tags]" value="newsletter">
-      <label for="newsletter-email">Email address</label>
-      <div class="search-input"><input id="newsletter-email" name="contact[email]" type="email" autocomplete="email" required><button class="button">Sign up</button></div>
-    </form>
   </section>`;
 }
 

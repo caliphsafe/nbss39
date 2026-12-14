@@ -260,9 +260,3 @@ textarea { resize:vertical }
   .drawer[open] { animation:none }
   .secondary-photo { transition:none }
 }
-
-.rail-title { margin:0 var(--edge);padding-block:28px 14px;font:600 18px/1.3 var(--font); }
-.rail-empty { margin:8px var(--edge); }
-.newsletter { border-top:1px solid var(--line);text-align:center; }
-.newsletter h2 { font-size:clamp(26px,4vw,42px);margin-bottom:10px; }
-.newsletter form { max-width:440px;margin:22px auto 0;text-align:left; }
