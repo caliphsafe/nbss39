@@ -14,20 +14,32 @@ export async function shopifyRequest(config, query, variables) {
 }
 
 const variantFields = 'id title availableForSale price { amount currencyCode } selectedOptions { name value } image { url }';
-const productFields = `title description options { name } featuredImage { url }
+const productFields = `handle title description productType tags createdAt options { name } featuredImage { url }
   images(first: 50) { nodes { url } }
   variants(first: 100) { nodes { ${variantFields} } pageInfo { hasNextPage endCursor } }`;
 
-export async function syncCatalog(config, existing) {
+function category(product) {
+  const text = [product.productType, product.title, ...product.tags].join(' ').toLowerCase();
+  if (/\b(youth|toddler|kids?|children|boys|girls|infant)\b/.test(text)) return 5;
+  if (/\b(hats?|headwear|caps?|beanies?|snapbacks?|trucker|watch cap|bucket hat|balaclava|visors?)\b/.test(text)) return 4;
+  if (/\b(pants|bottoms|joggers?|shorts|sweatpants|trousers|jeans|leggings)\b/.test(text)) return 3;
+  if (/\b(outerwear|jackets?|hooded|hoodies?|sweatshirts?|fleeces?|vests?|zip|pullovers?|windbreakers?)\b/.test(text)) return 2;
+  if (/\b(tops?|t-shirts?|tees?|shirts?|henleys?|polos?|tank top|long sleeve)\b/.test(text)) return 1;
+  return null;
+}
+
+export async function syncCatalog(config) {
   const catalog = [];
-  for (let offset = 0; offset < existing.length; offset += 5) {
-    const batch = existing.slice(offset, offset + 5);
-    const fields = batch.map((product, index) =>
-      `p${index}: product(handle: ${JSON.stringify(product.handle)}) { ${productFields} }`);
-    const data = await shopifyRequest(config, `query Catalog { ${fields.join('\n')} }`);
-    for (const [index, saved] of batch.entries()) {
-      const product = data[`p${index}`];
-      if (!product) continue;
+  let after = null;
+  while (true) {
+    const {products} = await shopifyRequest(config, `query Catalog($after: String) {
+      products(first: 12, after: $after) {
+        nodes { ${productFields} } pageInfo { endCursor hasNextPage }
+      }
+    }`, {after});
+    for (const product of products.nodes) {
+      const cat = category(product);
+      if (!cat) continue;
       const options = product.options.map(option => option.name).filter(name => name !== 'Title');
       const variants = [];
       let page = product.variants;
@@ -49,21 +61,26 @@ export async function syncCatalog(config, existing) {
             product(handle: $handle) { variants(first: 100, after: $after) {
               nodes { ${variantFields} } pageInfo { hasNextPage endCursor }
             } }
-          }`, {handle:saved.handle, after:page.pageInfo.endCursor});
+          }`, {handle:product.handle, after:page.pageInfo.endCursor});
         page = next.product.variants;
       }
       if (!variants.length) continue;
       const price = Math.min(...variants.map(variant => variant.price));
       catalog.push({
-        ...saved, name:product.title, options, variants, price,
+        handle:product.handle, cat, name:product.title, options, variants, price,
+        image:product.featuredImage?.url || '/images/nbss-logo.png',
+        url:'https://nbshipsupply.com/products/' + product.handle,
+        publishedAt:product.createdAt,
         from:variants.some(variant => variant.price !== price),
-        description:product.description.trim() ? [product.description.trim()] : saved.description,
-        sourceImage:product.featuredImage?.url || saved.sourceImage,
+        description:[product.description.trim()],
+        sourceImage:product.featuredImage?.url,
         images:[...new Set([...product.images.nodes.map(image => image.url), ...variants.map(variant => variant.image).filter(Boolean)])]
       });
     }
+    if (!products.pageInfo.hasNextPage) break;
+    after = products.pageInfo.endCursor;
   }
-  if (!catalog.length) throw new Error('Shopify returned none of the NBSS apparel products. Verify Headless publication.');
+  if (!catalog.length) throw new Error('Shopify returned no apparel for Headless. Verify product publication and categories.');
   return catalog;
 }
 

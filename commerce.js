@@ -65,9 +65,8 @@ function updateBag() {
       </div>
       <span>${currency.format(variant.price * quantity)}</span></article>`;
   }).join('');
-  const permalink = base + '/cart/' + lines.map(([id, quantity]) => id + ':' + quantity).join(',') + '?storefront=true';
   bagContent.innerHTML = `${items}<div class="bag-summary"><p><strong>Subtotal</strong> <span>${currency.format(subtotal)}</span></p>
-    ${available ? (shopify ? '<button class="button" type="button" data-checkout>Continue to Shopify checkout</button><p role="status" data-checkout-status></p>' : `<a class="button" href="${permalink}">Continue to Shopify checkout</a>`) : '<p>Remove unavailable items to continue.</p>'}
+    ${available ? '<button class="button" type="button" data-checkout>Continue to Shopify checkout</button><p role="status" data-checkout-status></p>' : '<p>Remove unavailable items to continue.</p>'}
     <small>Shopify confirms availability and final totals.</small></div>`;
 }
 updateBag();

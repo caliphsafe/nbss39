@@ -13,8 +13,7 @@ if ((config.domain || config.token || process.env.VERCEL_ENV === 'production') &
       !config.token || /^shp/i.test(config.token))) {
   throw new Error('Set the Shopify store hostname and public Storefront API access token.');
 }
-const savedCatalog = JSON.parse(await readFile('public/catalog.json', 'utf8'));
-const catalog = config.token ? await syncCatalog(config, savedCatalog) : savedCatalog;
+const catalog = config.token ? await syncCatalog(config) : [];
 if (config.token) console.log(`Synced ${catalog.length} NBSS products from Shopify.`);
 await rm(dist, {recursive: true, force: true});
 await cp('public', dist, {recursive: true});
@@ -66,7 +65,7 @@ const pages = [
       '@type': 'Product',
       name: p.name,
       description: p.description.join(' '),
-      image: site + p.image,
+      image: new URL(p.image, site).href,
       brand: {'@type':'Brand', name:'New Bedford Ship Supply'},
       offers: p.variants.map(v => ({
         '@type':'Offer',
@@ -88,7 +87,7 @@ for (const page of pages) {
     `<meta property="og:title" content="${encode(page.title)}">`,
     `<meta property="og:description" content="${encode(page.description)}">`,
     `<meta property="og:url" content="${url}">`,
-    `<meta property="og:image" content="${site + (page.image || '/images/2021_03_nbss_2260.jpg')}">`
+    `<meta property="og:image" content="${encode(new URL(page.image || '/images/2021_03_nbss_2260.jpg', site).href)}">`
   ];
   if (page.schema) metadata.push(`<script type="application/ld+json">${JSON.stringify(page.schema).replace(/</g, '\\u003c')}</script>`);
   const output = join(dist, page.path === '/' ? 'index.html' : page.path.slice(1) + '.html');
