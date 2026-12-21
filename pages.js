@@ -45,7 +45,7 @@ const close = `<button type="button" class="icon-button" data-close aria-label="
 const drawer = (id, title, body, side = 'right') => `<dialog class="drawer drawer-${side}" id="${id}" aria-labelledby="${id}-title"><div class="drawer-bar"><h2 id="${id}-title">${title}</h2>${close}</div>${body}</dialog>`;
 
 export function shell(path, content) {
-  return `<div class="masthead${path === '/' ? ' masthead-overlay' : ''}">
+  return `<div class="masthead${(path === '/' || path === '/shop') ? ' masthead-overlay' : ''}">
   <header class="site-header">
     <div class="header-menu">
       <button class="icon-button" type="button" data-open="menu-panel" aria-label="Open menu">${menuIcon}</button>
