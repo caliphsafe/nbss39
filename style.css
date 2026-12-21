@@ -302,3 +302,7 @@ textarea { resize:vertical }
 .chandlery-form h2 { font-size:clamp(26px,3vw,42px);margin:0 }
 .chandlery-form > p { font-size:12px }
 .chandlery-form .button { justify-self:start }
+
+.shop-best-sellers h1 { margin:0 0 20px;text-align:center;font:700 14px/1.4 var(--font);letter-spacing:.1em;text-transform:uppercase }
+.shop-explore .category-tile.active { outline:2px solid var(--navy);outline-offset:3px }
+.shop-grid-title { font:700 16px/1.4 var(--font);margin:0 0 16px }

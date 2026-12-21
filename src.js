@@ -1,5 +1,5 @@
 import './commerce.js';
-import {card, collectionLabel, matchingProducts, results, shopHeroImage, shopLink, shopState} from './pages.js';
+import {card, collectionLabel, matchingProducts, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
@@ -17,37 +17,32 @@ window.addEventListener('pageshow', updateNavigation);
 const search = document.querySelector('#search');
 if (search) {
   const sort = document.querySelector('#sort');
-  const categories = [...document.querySelectorAll('[data-category]')];
+  const categories = [...document.querySelectorAll('[data-collection]')];
   const update = () => {
     const state = shopState(location.search);
     search.value = state.query;
     sort.value = state.sort;
-    for (const category of categories) {
-      const id = Number(category.dataset.category);
-      const active = id === state.category;
-      category.href = shopLink({...state, category: id, collection: ''}) + "#gear";
-      category.classList.toggle('active', active);
-      if (active) category.setAttribute('aria-current', 'page');
-      else category.removeAttribute('aria-current');
+    for (const link of categories) {
+      const collection = link.dataset.collection;
+      const active = collection === state.collection;
+      link.href = shopLink({...state, collection}) + '#gear';
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
     }
-    document.querySelector('#active-category').textContent = state.category ? categories.find(a => Number(a.dataset.category) === state.category).textContent : collectionLabel(state.collection) || 'Gear';
-    document.querySelector('#shop-title').textContent = collectionLabel(state.collection) || (state.category ? categories.find(a => Number(a.dataset.category) === state.category).textContent : 'Shop all');
-    const hero = shopHeroImage(state);
-    const heroImage = document.querySelector('.collection-hero img');
-    if (heroImage.getAttribute('src') !== hero.src) heroImage.src = hero.src;
-    heroImage.alt = hero.alt;
+    document.querySelector('#active-category').textContent = collectionLabel(state.collection) || 'All Gear';
     document.querySelector('#result-count').textContent = `${matchingProducts(state).length} products`;
     document.querySelector('#results').innerHTML = results(state);
   };
-  for (const category of categories) {
-    category.addEventListener('click', event => {
+  for (const link of categories) {
+    link.addEventListener('click', event => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       const state = shopState(location.search);
-      const next = Number(category.dataset.category);
-      if (state.category === next && !state.collection) return;
-      history.pushState(null, '', shopLink({...state, category: next, collection: ''}) + '#gear');
+      const collection = state.collection === link.dataset.collection ? '' : link.dataset.collection;
+      history.pushState(null, '', shopLink({...state, collection}) + '#gear');
       update();
+      if (link.classList.contains('category-tile')) document.querySelector('#gear').scrollIntoView();
     });
   }
   search.addEventListener('input', () => {
