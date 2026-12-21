@@ -50,7 +50,6 @@ export function shell(path, content) {
   <header class="site-header">
     <div class="header-menu">
       <button class="icon-button" type="button" data-open="menu-panel" aria-label="Open menu">${menuIcon}</button>
-      <a class="header-shop" href="/shop#gear">Shop</a>
     </div>
     <a class="brand" href="/" aria-label="New Bedford Ship Supply home">${logo}</a>
     <div class="header-tools">
