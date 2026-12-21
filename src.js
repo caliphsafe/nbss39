@@ -71,6 +71,21 @@ contactForm?.addEventListener('submit', event => {
   location.href = `mailto:help@nbshipsupply.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
 
+const chandleryForm = document.querySelector('#chandlery-form');
+chandleryForm?.addEventListener('submit', event => {
+  event.preventDefault();
+  const fields = new FormData(chandleryForm);
+  const subject = 'Chandlery inquiry from ' + fields.get('name');
+  const body = [
+    'Name: ' + fields.get('name'),
+    'Email: ' + fields.get('email'),
+    'Boat, crew, or business: ' + (fields.get('organization').trim() || 'Not provided'),
+    '',
+    fields.get('message')
+  ].join('\n');
+  location.href = `mailto:help@nbshipsupply.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+});
+
 const localDate = document.querySelector('[data-local-date]');
 const localTime = document.querySelector('[data-local-time]');
 const newBedfordDate = new Intl.DateTimeFormat('en-US', {dateStyle:'full', timeZone:'America/New_York'});

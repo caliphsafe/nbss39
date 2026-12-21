@@ -291,3 +291,14 @@ textarea { resize:vertical }
 .about-story figure img { height:auto;aspect-ratio:auto }
 .about-story figcaption { margin-top:0;color:var(--navy) }
 .about-story > .text-link { display:flex;width:fit-content;margin-inline:auto }
+
+.chandlery-hero { background:var(--ink);color:var(--paper) }
+.chandlery-hero .editorial-content .eyebrow { color:var(--line) }
+.chandlery-hero h1 { font-size:clamp(38px,5.3vw,82px);overflow-wrap:anywhere }
+.chandlery-hero .photo img { object-position:center }
+.chandlery-contact { align-items:start }
+.chandlery-contact .contact-direct p { max-width:40ch }
+.chandlery-form { display:grid;gap:14px;padding:clamp(18px,3vw,38px);background:var(--wash);border-top:3px solid var(--red) }
+.chandlery-form h2 { font-size:clamp(26px,3vw,42px);margin:0 }
+.chandlery-form > p { font-size:12px }
+.chandlery-form .button { justify-self:start }

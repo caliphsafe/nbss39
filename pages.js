@@ -339,16 +339,35 @@ export function about() {
 }
 
 export function supplies() {
-  return `<section class="editorial about-intro">
+  return `<section class="editorial chandlery-hero">
     ${photo('/images/history-hero.jpg', 'Rigging and hardware inside the NBSS chandlery', '', true)}
-    <div class="editorial-content"><p class="eyebrow">Shop Goods</p><h1>Supplies &amp; Chandlery</h1>
-      <p>Outfit your boat for the next trip. Find rope and rigging, safety gear, deckwear, boat parts and cleaning supplies at the Front Street chandlery.</p>
-      <a class="text-link" href="/contact">Contact the chandlery ${arrow}</a>
+    <div class="editorial-content">
+      <p class="eyebrow">Shop Goods · 108 Front Street</p>
+      <h1>Supplies &amp; Chandlery</h1>
+      <p>Outfit your boat, crew, or shop from the working waterfront in New Bedford.</p>
+      <a class="text-link" href="#chandlery-inquiry">Work with NBSS ${arrow}</a>
     </div>
   </section>
-  <section class="section contact-body">
-    <div><h2>For the boat and crew</h2><p>Bring your list or tell us what you’re working on. Call ahead if you’re looking for a specific item.</p></div>
-    <div class="contact-direct"><h2>Visit by Pier 3</h2><address>108 Front Street<br>New Bedford, MA 02740</address><a href="tel:+15089942961">(508) 994-2961</a><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a></div>
+  <section class="section contact-body chandlery-contact" id="chandlery-inquiry">
+    <div class="contact-direct">
+      <h2>For the boat and crew</h2>
+      <p>From rope and rigging to safety gear, deckwear, boat parts, and cleaning supplies, tell us what you need and when you need it.</p>
+      <h3>Visit by Pier 3</h3>
+      <address>108 Front Street<br>New Bedford, MA 02740</address>
+      <a href="tel:+15089942961">(508) 994-2961</a>
+      <a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a>
+    </div>
+    <form id="chandlery-form" class="chandlery-form">
+      <h2>Chandlery inquiry</h2>
+      <div class="contact-fields">
+        <label>Your name<input name="name" autocomplete="name" required></label>
+        <label>Email address<input name="email" type="email" autocomplete="email" required></label>
+      </div>
+      <label>Boat, crew, or business name (optional)<input name="organization" autocomplete="organization"></label>
+      <label>How can we help?<textarea name="message" rows="5" required placeholder="Include the items, quantities, and date you need them by."></textarea></label>
+      <button class="button" type="submit">Open email draft ${arrow}</button>
+      <p>Review and send your inquiry in your email app.</p>
+    </form>
   </section>`;
 }
 
