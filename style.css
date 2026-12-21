@@ -66,7 +66,7 @@ button:disabled { opacity:.55;cursor:not-allowed }
 .product-card { min-width:0 }
 .card-media { position:relative }
 .product-image { position:relative;display:block;aspect-ratio:4 / 5;background:var(--wash) }
-.product-image img,.product-detail-image img { object-fit:contain;mix-blend-mode:multiply }
+.product-image img,.product-detail-image img { object-fit:cover;mix-blend-mode:normal }
 .secondary-photo { position:absolute;inset:0;opacity:0;transition:opacity .28s;background:var(--wash) }
 @media (hover:hover) { .card-media:hover .secondary-photo { opacity:1 } }
 .product-image:focus-visible .secondary-photo { opacity:1 }
@@ -203,7 +203,7 @@ textarea { resize:vertical }
 .search-input { display:flex;margin:5px 0 12px }
 .search-input input { min-width:0 }
 .bag-line { display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px }
-.bag-line img,.quick-product img { aspect-ratio:1;object-fit:contain;background:var(--wash) }
+.bag-line img,.quick-product img { width:100%;aspect-ratio:1;object-fit:cover;background:var(--wash) }
 #bag-content > .button { margin:14px 0 }
 .bag-line small { display:block }
 .bag-actions { display:flex;gap:6px;align-items:end;margin-top:5px }
