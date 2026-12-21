@@ -24,7 +24,7 @@ for (const file of ['src.js', 'style.css', 'pages.js', 'commerce.js', 'shopify.j
 await writeFile(join(dist, 'catalog.js'), `export default ${JSON.stringify(catalog)};\n`);
 
 await writeFile(join(dist, 'shopify-config.js'), `export default ${JSON.stringify(config.token ? config : null)};\n`);
-const {shell, home, shop, searchPage, about, contact, supplies, wholesale, product, gearBackdrop, homeSlides} = await import('./dist/pages.js');
+const {shell, home, shop, searchPage, about, contact, supplies, product, gearBackdrop, homeSlides} = await import('./dist/pages.js');
 const template = await readFile('index.html', 'utf8');
 const encode = value => String(value).replace(/[&<>"']/g, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
@@ -48,13 +48,19 @@ const organization = {
     addressCountry: 'US'
   }
 };
+const policies = JSON.parse(await readFile('policies.json', 'utf8'));
 const pages = [
+  ...policies.map(({path, title, body}) => ({
+    path,
+    title: title + ' | New Bedford Ship Supply',
+    description: title + ' for New Bedford Ship Supply.',
+    content: `<article class="section story-article"><h1>${encode(title)}</h1><div class="policy-content">${body}</div></article>`
+  })),
   {path:'/', title:'NBSS | Made of the Ocean', description:'New Bedford Ship Supply. Maritime heritage apparel, hats and workwear from New Bedford, Massachusetts, since 1939.', content:home(), image:homeSlides[0].src, schema:organization},
   {path:'/shop', title:'Gear | New Bedford Ship Supply', description:'Shop New Bedford Ship Supply T-shirts, long sleeves, hoodies, sweatshirts, pants, hats, beanies and youth apparel.', content:shop(), image:gearBackdrop, homeSlides},
   {path:'/search', title:'Search | New Bedford Ship Supply', description:'Find New Bedford Ship Supply apparel and accessories.', content:searchPage(), image:gearBackdrop},
   {path:'/about', title:'Our History | New Bedford Ship Supply', description:'The story of the Front Street chandlery and three generations of serving the commercial fishing fleet in New Bedford, Massachusetts.', content:about(), image:'/images/2021_03_nbss_1001.jpg', schema:organization},
   {path:'/supplies', title:'Supplies & Chandlery | New Bedford Ship Supply', description:'Call or visit the New Bedford Ship Supply chandlery for commercial marine equipment and supplies by Pier 3.', content:supplies(), image:'/images/history-hero.jpg'},
-  {path:'/crew-and-wholesale', title:'Crew and Wholesale | New Bedford Ship Supply', description:'Order NBSS gear for your boat, crew, or shop. Contact New Bedford Ship Supply for availability and pricing.', content:wholesale(), image:homeSlides[0].src},
   {path:'/contact', title:'Visit & Contact | New Bedford Ship Supply', description:'Visit New Bedford Ship Supply at 108 Front Street in New Bedford, MA, or call (508) 994-2961.', content:contact(), image:'/images/2021_03_nbss_1634.jpg', schema:organization},
   ...catalog.map(p => ({
     path: '/products/' + p.handle,

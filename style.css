@@ -278,3 +278,7 @@ textarea { resize:vertical }
 .newsletter { border-top:1px solid var(--line);text-align:center }
 .newsletter h2 { font-size:clamp(26px,4vw,42px);margin-bottom:10px }
 .newsletter form { max-width:440px;margin:22px auto 0;text-align:left }
+
+.policy-content { font-size:16px;line-height:1.7;overflow-wrap:anywhere }
+.policy-content p,.policy-content ul { margin-block:1em }
+.policy-content a { text-decoration:underline }

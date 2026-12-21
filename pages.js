@@ -69,7 +69,7 @@ export function shell(path, content) {
         <a href="/shop">Shop</a>
         <div class="menu-subgroup">${sections.map(([slug, label]) => `<a href="${sectionLink(slug)}">${label}</a>`).join('')}</div>
         <a href="/about">About</a>
-        <div class="menu-subgroup"><a href="/about">Our Story</a><a href="/supplies">Supplies &amp; Chandlery</a><a href="/crew-and-wholesale">Our Crew</a></div>
+        <div class="menu-subgroup"><a href="/about">Our Story</a><a href="/supplies">Supplies &amp; Chandlery</a></div>
         <a href="/contact">Contact</a>
       </nav>
     </div>
@@ -80,9 +80,9 @@ export function shell(path, content) {
   <footer class="site-footer">
     <div class="footer-main">
       <div><a href="/" aria-label="NBSS home">${logo}</a><p>New Bedford, Massachusetts<br>On Front Street since 1939.</p></div>
-      <div><h2>Explore</h2><a href="/shop">Shop all gear</a><a href="/about">Our Story Since 1939</a><a href="/crew-and-wholesale">Crew and Wholesale</a><a href="/contact">Visit or contact us</a></div>
-      <div><h2>Customer care</h2><a href="${base}/policies/refund-policy">Returns</a><a href="${base}/policies/privacy-policy">Privacy</a><a href="${base}/policies/terms-of-service">Terms</a><a href="${base}/policies/contact-information">Contact information</a></div>
-      <div><h2>Find us</h2><p>108 Front Street<br>New Bedford, MA 02740</p><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a><a href="tel:+15089942961">(508) 994-2961</a></div>
+      <div><h2>Explore</h2><a href="/shop">Shop all gear</a><a href="/about">Our Story Since 1939</a><a href="/contact">Contact</a></div>
+      <div><h2>Customer care</h2><a href="/policies/refund-policy">Returns</a><a href="/policies/privacy-policy">Privacy</a><a href="/policies/terms-of-service">Terms</a></div>
+      <div><h2>Find us</h2><p>108 Front Street<br>New Bedford, MA 02740</p></div>
     </div>
     <div class="footer-bottom"><span>© ${new Date().getFullYear()} New Bedford Ship Supply</span><span>41°38′ N / 70°55′ W</span></div>
   </footer>`;
@@ -208,24 +208,6 @@ export function home() {
       <label for="newsletter-email">Email address</label>
       <div class="search-input"><input id="newsletter-email" name="contact[email]" type="email" autocomplete="email" required><button class="button">Sign up</button></div>
     </form>
-  </section>`;
-}
-
-export function wholesale() {
-  const subject = encodeURIComponent('NBSS Crew and Wholesale inquiry');
-  const body = encodeURIComponent('Boat, crew, or shop name:\nContact name and phone:\nItems and quantities:\nSizes (if known):\nDate needed:\nPickup or shipping ZIP code:\n');
-  return `<section class="editorial contact-intro">
-    <div class="editorial-content"><h1>Our Crew</h1><p>Some of the people behind the Front Street counter have spent more than 40 years serving the fleet. Bring us a question about a piece of gear or a list for the whole boat.</p></div>
-    ${photo(imagePath(1926), 'Fishing boats moored in New Bedford', '', true)}
-  </section>
-  <section class="section contact-body">
-    <div><h2>Ordering for the whole team</h2>
-      <ol><li>Send your boat, crew, or shop name and the gear you need.</li><li>Include quantities, sizes, and your target date. Let us know if you need shipping or plan to pick up in New Bedford.</li><li>We’ll follow up to confirm availability, pricing, and how to place the order.</li></ol>
-    </div>
-    <div class="contact-direct"><h2>Start an order</h2>
-      <a class="button" href="mailto:help@nbshipsupply.com?subject=${subject}&amp;body=${body}">Email a crew or wholesale inquiry</a>
-      <p>Prefer to call? <a href="tel:+15089942961">(508) 994-2961</a></p>
-    </div>
   </section>`;
 }
 
@@ -397,7 +379,7 @@ export function product(p) {
       <div class="product-info">
         <div class="product-title"><h1>${esc(p.name)}</h1><p>${price(p)}</p></div><div class="product-details">
         <details class="product-description"><summary>Product details</summary>${p.description.map(line => `<p>${esc(line)}</p>`).join('')}</details>
-        <details class="product-description"><summary>Shipping &amp; returns</summary><p>Free shipping on all orders. <a class="text-link" href="${base}/policies/refund-policy">Read the return policy</a>.</p></details></div>
+        <details class="product-description"><summary>Shipping &amp; returns</summary><p>Free shipping on all orders. <a class="text-link" href="/policies/refund-policy">Read the return policy</a>.</p></details></div>
       </div>
       <div class="product-gallery" data-gallery>
         <div class="gallery-images">${gallery(p).map((src,i) =>
