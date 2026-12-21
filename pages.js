@@ -4,10 +4,11 @@ export const base = 'https://nbshipsupply.com';
 const cats = ['All', 'Tops', 'Outerwear', 'Bottoms', 'Headwear', 'Youth', 'Shop Goods'];
 const sections = [
   ['best-sellers', 'Best Sellers', () => true],
-  ['hats', 'Hats', p => p.cat === 4],
+  ['hats', 'Headwear', p => p.cat === 4],
   ['outerwear', 'Outerwear', p => p.cat === 2],
-  ['shirts', 'Shirts', p => p.cat === 1],
-  ['shop-goods', 'Shop Good', p => p.cat === 6]
+  ['shirts', 'Tops', p => p.cat === 1],
+  ['bottoms', 'Bottoms', p => p.cat === 3],
+  ['shop-goods', 'Shop Goods', p => p.cat === 6]
 ];
 const sectionLink = slug => slug === 'shop-goods' ? '/supplies' : `/shop?collection=${slug}#gear`;
 const categoryOrder = [0, 1, 3, 2, 4, 5, 6];
@@ -18,6 +19,7 @@ const featuredHandles = new Set([
 export const esc = value => String(value).replace(/[&<>"']/g, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
 const imagePath = id => `/images/2021_03_nbss_${id}.jpg`;
+const outerwearImage = {src:imagePath(1365), alt:'New Bedford Ship Supply Outerwear collection'};
 const photo = (src, alt, className = '', eager = false) =>
   `<div class="photo ${className}"><img src="${src}" alt="${esc(alt)}" loading="${eager ? 'eager' : 'lazy'}"${eager ? ' fetchpriority="high"' : ''}></div>`;
 const link = category => category ? `/shop?category=${category}` : '/shop';
@@ -111,7 +113,7 @@ const collections = [
   [1, 'tops.jpg', 'Navy NBSS hoodie folded on wood'],
   [3, 'bottoms.jpg', 'Tall black deck boots with red bands'],
   [4, 'headwear.jpg', 'Olive NBSS cap with an embroidered helm'],
-  [2, 'outerwear.jpg', 'Orange foul-weather outerwear'],
+  [2, '2021_03_nbss_1365.jpg', outerwearImage.alt],
   [5, 'youth.jpg', 'Youth NBSS hoodie']
 ];
 
@@ -165,17 +167,18 @@ export function home() {
   return `${campaign('Made of the Ocean.', homeSlides[0], '/shop', 'h1')}
   ${rail('Best Sellers', catalog.slice(0, 4), sectionLink('best-sellers'))}
   ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, sectionLink('hats'))}
-  ${rail('Hats', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
-  ${campaign('Outerwear', {src:imagePath(1365), alt:'New Bedford Ship Supply Outerwear collection'}, sectionLink('outerwear'))}
+  ${rail('Headwear', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
+  ${campaign('Outerwear', outerwearImage, sectionLink('outerwear'))}
   ${rail('Outerwear', categoryProducts(2).slice(0, 4), sectionLink('outerwear'))}
   <section class="shop-explore">
     <h2>Shop by category</h2>
-    <div class="category-tiles">${sections.map(([slug, label], index) => {
+    <div class="category-tiles home-category-tiles">${sections.map(([slug, label], index) => {
       const images = [
         [homeSlides[1].src, homeSlides[1].alt],
         ['/images/headwear.jpg', 'An NBSS cap'],
-        ['/images/outerwear.jpg', 'Foul-weather outerwear'],
+        [outerwearImage.src, outerwearImage.alt],
         ['/images/tops.jpg', 'NBSS apparel'],
+        ['/images/bottoms.jpg', 'NBSS deck boots'],
         [imagePath(2252), 'Tools and hardware inside the chandlery']
       ];
       const [src, alt] = images[index];
@@ -227,10 +230,16 @@ export function wholesale() {
 
 export const gearBackdrop = imagePath(1932);
 
+export function shopHeroImage(state) {
+  if (state.collection === 'outerwear' || state.category === 2) return outerwearImage;
+  return {src:gearBackdrop, alt:'New Bedford waterfront'};
+}
+
 export function shop(state = {}) {
   const {category = 0, query = ''} = state;
+  const hero = shopHeroImage(state);
   return `<section class="collection-hero">
-    ${photo(gearBackdrop, 'New Bedford waterfront', '', true)}
+    ${photo(hero.src, hero.alt, '', true)}
     <h1 id="shop-title">Shop all</h1>
   </section><section class="shop-catalog" id="gear" aria-label="Apparel and accessories from New Bedford.">
     <div class="shop-toolbar">
@@ -351,7 +360,7 @@ export function about() {
 export function supplies() {
   return `<section class="editorial about-intro">
     ${photo('/images/history-hero.jpg', 'Rigging and hardware inside the NBSS chandlery', '', true)}
-    <div class="editorial-content"><p class="eyebrow">Shop Good</p><h1>Supplies &amp; Chandlery</h1>
+    <div class="editorial-content"><p class="eyebrow">Shop Goods</p><h1>Supplies &amp; Chandlery</h1>
       <p>Outfit your boat for the next trip. Find rope and rigging, safety gear, deckwear, boat parts and cleaning supplies at the Front Street chandlery.</p>
       <a class="text-link" href="/contact">Contact the chandlery ${arrow}</a>
     </div>

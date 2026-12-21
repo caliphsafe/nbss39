@@ -1,5 +1,5 @@
 import './commerce.js';
-import {card, collectionLabel, matchingProducts, results, shopLink, shopState} from './pages.js';
+import {card, collectionLabel, matchingProducts, results, shopHeroImage, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
@@ -31,7 +31,11 @@ if (search) {
       else category.removeAttribute('aria-current');
     }
     document.querySelector('#active-category').textContent = state.category ? categories.find(a => Number(a.dataset.category) === state.category).textContent : collectionLabel(state.collection) || 'Gear';
-    document.querySelector('#shop-title').textContent = collectionLabel(state.collection) || 'Shop all';
+    document.querySelector('#shop-title').textContent = collectionLabel(state.collection) || (state.category ? categories.find(a => Number(a.dataset.category) === state.category).textContent : 'Shop all');
+    const hero = shopHeroImage(state);
+    const heroImage = document.querySelector('.collection-hero img');
+    if (heroImage.getAttribute('src') !== hero.src) heroImage.src = hero.src;
+    heroImage.alt = hero.alt;
     document.querySelector('#result-count').textContent = `${matchingProducts(state).length} products`;
     document.querySelector('#results').innerHTML = results(state);
   };
