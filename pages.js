@@ -313,31 +313,27 @@ export function results(state, now = Date.now()) {
 }
 
 export function about() {
-  return `<section class="editorial about-intro">
-    ${photo(imagePath(1001), 'The New Bedford Ship Supply chandlery on Front Street', '', true)}
-    <div class="editorial-content">
-      <p class="eyebrow">Our Story</p><h1>Before the boats go out.</h1>
+  return `<article class="section story-article about-story">
+    <header class="about-story-header">
+      <p class="eyebrow">Our Story</p>
+      <h1>Before the boats go out.</h1>
       <p>On a stretch of Front Street beside Pier 3, a New Bedford chandlery has spent generations helping the fishing fleet get ready for sea.</p>
-    </div>
-  </section>
-  <article class="section story-article">
+    </header>
+    <figure>${photo(imagePath(1001), 'The New Bedford Ship Supply chandlery on Front Street', '', true)}<figcaption>New Bedford Ship Supply on Front Street.</figcaption></figure>
     <p>A fishing trip begins with a list. There is gear to replace, a deck to outfit and a crew that needs to stay dry. On New Bedford’s waterfront, many of those errands lead to one address, 108 Front Street. It is the home of New Bedford Ship Supply, a chandlery that traces its roots to the 1930s and remains in its third generation of ownership.</p>
-    <div class="history-figures">
-      <figure>${photo(imagePath(1634), 'The New Bedford Ship Supply sign on Front Street')}<figcaption>The chandlery on Front Street, near Pier 3.</figcaption></figure>
-      <figure>${photo(imagePath(1008), 'The entrance to New Bedford Ship Supply')}<figcaption>The entrance at 108 Front Street.</figcaption></figure>
-    </div>
     <h2>A fisherman comes ashore</h2>
     <p>Rasmus Tonnessen knew the waterfront from the deck of a boat. Born in Åkrehamn, Norway, he came to the United States in 1929 and settled first in Brooklyn. He had visited New Bedford as a fisherman before moving to the area in the early 1930s. He married Sarah Ellis, a local woman, and went on to establish New Bedford Ship Supply.</p>
-    <p>New Bedford was becoming a different kind of port. The whaling era was winding down, and commercial fishing was gathering strength. By the late 1930s, the city was a center of the growing sea scallop fishery. Boats that worked Georges Bank were landing more of their catch at home, where buyers and processors could receive it. Ice, trucking and refrigeration extended the reach of the catch once it came ashore.</p>
     <figure>${photo(imagePath(2201), 'Framed archival photograph inside New Bedford Ship Supply')}<figcaption>An archival photograph displayed inside the shop.</figcaption></figure>
+    <p>New Bedford was becoming a different kind of port. The whaling era was winding down, and commercial fishing was gathering strength. By the late 1930s, the city was a center of the growing sea scallop fishery. Boats that worked Georges Bank were landing more of their catch at home, where buyers and processors could receive it. Ice, trucking and refrigeration extended the reach of the catch once it came ashore.</p>
+    <figure>${photo(imagePath(2260), 'Fishing boats moored along the New Bedford waterfront')}<figcaption>Fishing boats tied up along the working waterfront.</figcaption></figure>
     <h2 id="heritage">The work behind a working port</h2>
     <p>A chandlery once supplied candles. Over time, the word came to mean a shop that outfits a vessel for the voyage. At New Bedford Ship Supply, that means the things crews need before they cast off, from rope and rigging to safety equipment, deck clothing and cleaning supplies. At the counter, a customer can describe a job and talk through what belongs on the boat.</p>
-    <p>Tonnessen became known for helping fishermen get their start, according to a 1994 <cite>Standard-Times</cite> account. That year, the city began work on a waterfront park named in his honor. The park recorded one part of his place in the city. The shop carried on the day-to-day work that put him there.</p>
     <figure>${photo(imagePath(2252), 'Rigging and hardware inside the New Bedford Ship Supply chandlery')}<figcaption>Rigging and hardware stocked for the fleet.</figcaption></figure>
+    <p>Tonnessen became known for helping fishermen get their start, according to a 1994 <cite>Standard-Times</cite> account. That year, the city began work on a waterfront park named in his honor. The park recorded one part of his place in the city. The shop carried on the day-to-day work that put him there.</p>
     <h2>The next trip</h2>
     <p>New Bedford Ship Supply says some of its staff have spent more than 40 years serving the fleet. Their experience links the store’s beginnings to what happens at the counter today. A customer can come in for a pair of deck boots, ask about an unfamiliar piece of rigging or bring in an order for an entire crew.</p>
     <p>You can still find the chandlery beside Pier 3. What people carry out the door might look different from what the first customers bought, but the errand is familiar. There is a boat in the harbor, and it has another trip to make.</p>
-    <figure>${photo(imagePath(2260), 'Fishing boats moored along the New Bedford waterfront')}<figcaption>Fishing boats tied up along the working waterfront.</figcaption></figure>
+    <figure>${photo(imagePath(1008), 'The entrance to New Bedford Ship Supply')}<figcaption>The entrance at 108 Front Street.</figcaption></figure>
     <a class="text-link" href="/supplies">Explore the chandlery ${arrow}</a>
   </article>`;
 }

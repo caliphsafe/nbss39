@@ -282,3 +282,12 @@ textarea { resize:vertical }
 .policy-content { font-size:16px;line-height:1.7;overflow-wrap:anywhere }
 .policy-content p,.policy-content ul { margin-block:1em }
 .policy-content a { text-decoration:underline }
+
+.about-story { max-width:1020px }
+.about-story-header,.about-story > p,.about-story > h2 { max-width:680px;margin-inline:auto }
+.about-story-header h1 { font-size:clamp(42px,7vw,86px);line-height:1.02 }
+.about-story-header > p:last-child { margin-top:16px;font-size:clamp(16px,2vw,22px);line-height:1.5 }
+.about-story figure { margin-block:clamp(26px,4vw,48px) }
+.about-story figure img { height:auto;aspect-ratio:auto }
+.about-story figcaption { margin-top:0;color:var(--navy) }
+.about-story > .text-link { display:flex;width:fit-content;margin-inline:auto }
