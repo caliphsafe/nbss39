@@ -166,7 +166,7 @@ export function home() {
   ${rail('Best Sellers', catalog.slice(0, 4), sectionLink('best-sellers'))}
   ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, sectionLink('hats'))}
   ${rail('Hats', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
-  ${campaign('Outerwear', {src:imagePath(2009), alt:'Fishing gear on a working deck'}, sectionLink('outerwear'))}
+  ${campaign('Outerwear', {src:imagePath(1365), alt:'New Bedford Ship Supply Outerwear collection'}, sectionLink('outerwear'))}
   ${rail('Outerwear', categoryProducts(2).slice(0, 4), sectionLink('outerwear'))}
   <section class="shop-explore">
     <h2>Shop by category</h2>
