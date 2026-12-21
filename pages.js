@@ -198,12 +198,12 @@ export function home() {
   </section>`;
 }
 
-export const gearBackdrop = imagePath(1932);
+export const gearBackdrop = imagePath(1639);
 
 export function shopHeroImage(state) {
   if (state.collection === 'outerwear' || state.category === 2) return outerwearImage;
   if (state.collection === 'shirts' || state.category === 1) return topsImage;
-  return {src:gearBackdrop, alt:'New Bedford waterfront'};
+  return {src:gearBackdrop, alt:'An aerial view of New Bedford Harbor at dusk'};
 }
 
 export function shop(state = {}) {
