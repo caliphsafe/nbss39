@@ -45,7 +45,7 @@ const close = `<button type="button" class="icon-button" data-close aria-label="
 const drawer = (id, title, body, side = 'right') => `<dialog class="drawer drawer-${side}" id="${id}" aria-labelledby="${id}-title"><div class="drawer-bar"><h2 id="${id}-title">${title}</h2>${close}</div>${body}</dialog>`;
 
 export function shell(path, content) {
-  return `<div class="masthead${(path === '/' || path === '/shop') ? ' masthead-overlay' : ''}">
+  return `<div class="masthead${['/', '/shop', '/about', '/contact'].includes(path) ? ' masthead-overlay' : ''}">
   <header class="site-header">
     <div class="header-menu">
       <button class="icon-button" type="button" data-open="menu-panel" aria-label="Open menu">${menuIcon}</button>
@@ -155,9 +155,9 @@ function shopCategories() {
 
 function waterfrontRail() {
   const images = [
-    [1008, 'The entrance to New Bedford Ship Supply'],
+    [1932, 'Fishing gear and vessels along the working waterfront'],
     [1011, 'A steel shackle held in work gloves'],
-    [2260, 'Fishing boats moored along the wharf'],
+    [2048, 'A boatyard on the New Bedford waterfront'],
     [1930, 'Fishing gear stacked on the deck'],
     [2044, 'A fishing vessel on New Bedford’s working waterfront']
   ];
@@ -198,7 +198,7 @@ export function home() {
   </section>`;
 }
 
-export const gearBackdrop = imagePath(1642);
+export const gearBackdrop = imagePath(1934);
 
 export function shopHeroImage(state) {
   if (state.collection === 'outerwear' || state.category === 2) return outerwearImage;
@@ -206,13 +206,18 @@ export function shopHeroImage(state) {
   return {src:gearBackdrop, alt:'New Bedford waterfront'};
 }
 
+function pageHero(title, src, alt, headingId = '') {
+  return `<section class="collection-hero">
+    ${photo(src, alt, '', true)}
+    <h1${headingId ? ` id="${headingId}"` : ''}>${title}</h1>
+  </section>`;
+}
+
 export function shop(state = {}) {
   const {category = 0, query = ''} = state;
   const hero = shopHeroImage(state);
-  return `<section class="collection-hero">
-    ${photo(hero.src, hero.alt, '', true)}
-    <h1 id="shop-title">Shop all</h1>
-  </section><section class="shop-catalog" id="gear" aria-label="Apparel and accessories from New Bedford.">
+  return `${pageHero('Shop all', hero.src, hero.alt, 'shop-title')}
+  <section class="shop-catalog" id="gear" aria-label="Apparel and accessories from New Bedford.">
     <div class="shop-toolbar">
       <div class="shop-crumb"><a href="/shop#gear">Shop all</a><span aria-hidden="true">›</span><span id="active-category">Gear</span></div>
       <p class="result-count" role="status" id="result-count">${matchingProducts(state).length} products</p>
@@ -300,13 +305,9 @@ export function results(state, now = Date.now()) {
 }
 
 export function about() {
-  return `<article class="section story-article about-story">
-    <header class="about-story-header">
-      <p class="eyebrow">Our Story</p>
-      <h1>Before the boats go out.</h1>
-      <p>On a stretch of Front Street beside Pier 3, a New Bedford chandlery has spent generations helping the fishing fleet get ready for sea.</p>
-    </header>
-    <figure>${photo(imagePath(1001), 'The New Bedford Ship Supply chandlery on Front Street', '', true)}<figcaption>New Bedford Ship Supply on Front Street.</figcaption></figure>
+  return `${pageHero('Before the boats go out.', imagePath(1001), 'The New Bedford Ship Supply chandlery on Front Street')}
+  <article class="section story-article about-story">
+    <p>On a stretch of Front Street beside Pier 3, a New Bedford chandlery has spent generations helping the fishing fleet get ready for sea.</p>
     <p>A fishing trip begins with a list. There is gear to replace, a deck to outfit and a crew that needs to stay dry. On New Bedford’s waterfront, many of those errands lead to one address, 108 Front Street. It is the home of New Bedford Ship Supply, a chandlery that traces its roots to the 1930s and remains in its third generation of ownership.</p>
     <h2>A fisherman comes ashore</h2>
     <p>Rasmus Tonnessen knew the waterfront from the deck of a boat. Born in Åkrehamn, Norway, he came to the United States in 1929 and settled first in Brooklyn. He had visited New Bedford as a fisherman before moving to the area in the early 1930s. He married Sarah Ellis, a local woman, and went on to establish New Bedford Ship Supply.</p>
@@ -315,7 +316,7 @@ export function about() {
     <figure>${photo(imagePath(2260), 'Fishing boats moored along the New Bedford waterfront')}<figcaption>Fishing boats tied up along the working waterfront.</figcaption></figure>
     <h2 id="heritage">The work behind a working port</h2>
     <p>A chandlery once supplied candles. Over time, the word came to mean a shop that outfits a vessel for the voyage. At New Bedford Ship Supply, that means the things crews need before they cast off, from rope and rigging to safety equipment, deck clothing and cleaning supplies. At the counter, a customer can describe a job and talk through what belongs on the boat.</p>
-    <figure>${photo(imagePath(2252), 'Rigging and hardware inside the New Bedford Ship Supply chandlery')}<figcaption>Rigging and hardware stocked for the fleet.</figcaption></figure>
+    <figure>${photo(imagePath(2009), 'Fishing gear on a working deck')}<figcaption>Fishing gear on the deck of a working vessel.</figcaption></figure>
     <p>Tonnessen became known for helping fishermen get their start, according to a 1994 <cite>Standard-Times</cite> account. That year, the city began work on a waterfront park named in his honor. The park recorded one part of his place in the city. The shop carried on the day-to-day work that put him there.</p>
     <h2>The next trip</h2>
     <p>New Bedford Ship Supply says some of its staff have spent more than 40 years serving the fleet. Their experience links the store’s beginnings to what happens at the counter today. A customer can come in for a pair of deck boots, ask about an unfamiliar piece of rigging or bring in an order for an entire crew.</p>
@@ -400,12 +401,9 @@ export function product(p) {
 }
 
 export function contact() {
-  return `<section class="editorial contact-intro">
-    <div class="editorial-content"><p class="eyebrow">Contact</p><h1>Drop us a line.</h1><p>We’d love to hear from you.</p></div>
-    ${photo(imagePath(1634), 'The New Bedford Ship Supply sign on Front Street', '', true)}
-  </section>
+  return `${pageHero('Drop us a line.', imagePath(1634), 'The New Bedford Ship Supply sign on Front Street')}
   <section class="section contact-body" id="visit">
-    <div class="contact-direct"><h2>Visit the shop.</h2><address>108 Front Street<br>New Bedford, MA 02740</address>
+    <div class="contact-direct"><h2>Visit the shop.</h2><p>We’d love to hear from you.</p><address>108 Front Street<br>New Bedford, MA 02740</address>
       <p>Find us near Pier 3. Ring the bell when you arrive.</p>
       <a class="text-link" href="https://www.google.com/maps/search/?api=1&query=108+Front+Street+New+Bedford+MA">Get directions ${arrow}</a>
       <h3>Call or email</h3><a href="tel:+15089942961">(508) 994-2961</a><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a>
