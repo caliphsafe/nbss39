@@ -19,7 +19,8 @@ const featuredHandles = new Set([
 export const esc = value => String(value).replace(/[&<>"']/g, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
 const imagePath = id => `/images/2021_03_nbss_${id}.jpg`;
-const outerwearImage = {src:imagePath(1365), alt:'New Bedford Ship Supply Outerwear collection'};
+const outerwearImage = {src:'/images/outerwear.jpg', alt:'New Bedford Ship Supply outerwear'};
+const topsImage = {src:'/images/tops.jpg', alt:'New Bedford Ship Supply tops'};
 const photo = (src, alt, className = '', eager = false) =>
   `<div class="photo ${className}"><img src="${src}" alt="${esc(alt)}" loading="${eager ? 'eager' : 'lazy'}"${eager ? ' fetchpriority="high"' : ''}></div>`;
 const link = category => category ? `/shop?category=${category}` : '/shop';
@@ -110,10 +111,10 @@ export function card(p) {
 }
 
 const collections = [
-  [1, 'tops.jpg', 'Navy NBSS hoodie folded on wood'],
+  [1, topsImage.src, topsImage.alt],
   [3, 'bottoms.jpg', 'Tall black deck boots with red bands'],
   [4, 'headwear.jpg', 'Olive NBSS cap with an embroidered helm'],
-  [2, '2021_03_nbss_1365.jpg', outerwearImage.alt],
+  [2, outerwearImage.src, outerwearImage.alt],
   [5, 'youth.jpg', 'Youth NBSS hoodie']
 ];
 
@@ -146,7 +147,7 @@ function categoryTiles(categories, className = '') {
   return `<div class="category-tiles ${className}">${categories.map(category => {
     const [, file, alt] = collections.find(entry => entry[0] === category);
     return `<a class="category-tile collection-${category}" href="${collectionLink(category)}">
-      ${photo('/images/' + file, alt)}<span>${cats[category]}</span>
+      ${photo(file.startsWith('/') ? file : '/images/' + file, alt)}<span>${cats[category]}</span>
     </a>`;
   }).join('')}</div>`;
 }
@@ -177,7 +178,7 @@ export function home() {
         [homeSlides[1].src, homeSlides[1].alt],
         ['/images/headwear.jpg', 'An NBSS cap'],
         [outerwearImage.src, outerwearImage.alt],
-        ['/images/tops.jpg', 'NBSS apparel'],
+        [topsImage.src, topsImage.alt],
         ['/images/bottoms.jpg', 'NBSS deck boots'],
         [imagePath(2252), 'Tools and hardware inside the chandlery']
       ];
@@ -232,6 +233,7 @@ export const gearBackdrop = imagePath(1932);
 
 export function shopHeroImage(state) {
   if (state.collection === 'outerwear' || state.category === 2) return outerwearImage;
+  if (state.collection === 'shirts' || state.category === 1) return topsImage;
   return {src:gearBackdrop, alt:'New Bedford waterfront'};
 }
 
