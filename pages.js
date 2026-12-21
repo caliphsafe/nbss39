@@ -332,11 +332,6 @@ export function about() {
     <h2>The next trip</h2>
     <p>New Bedford Ship Supply says some of its staff have spent more than 40 years serving the fleet. Their experience links the store’s beginnings to what happens at the counter today. A customer can come in for a pair of deck boots, ask about an unfamiliar piece of rigging or bring in an order for an entire crew.</p>
     <p>You can still find the chandlery beside Pier 3. What people carry out the door might look different from what the first customers bought, but the errand is familiar. There is a boat in the harbor, and it has another trip to make.</p>
-    <div class="story-sources"><h2>Sources</h2><ul>
-      <li><a href="${base}/pages/our-history">New Bedford Ship Supply, Our History</a></li>
-      <li><a href="https://fishingheritagecenter.org/exhibits/industry-timeline/">New Bedford Fishing Heritage Center, Industry Timeline</a></li>
-      <li><a href="https://www.govinfo.gov/content/pkg/CHRG-103hhrg83723/pdf/CHRG-103hhrg83723.pdf#page=71">Jack Stewardson, <cite>New Bedford Standard-Times</cite>, May 14, 1994, as reproduced in the congressional record</a></li>
-    </ul></div>
     <a class="text-link" href="/supplies">Explore the chandlery ${arrow}</a>
   </article>`;
 }
