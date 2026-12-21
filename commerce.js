@@ -1,7 +1,7 @@
 import shopify from './shopify-config.js';
 import {checkoutUrl} from './shopify.js';
 import catalog from './catalog.js';
-import {base, currency, esc, productPath, purchaseControls} from './pages.js';
+import {currency, esc, productPath, purchaseControls, sizeIndex} from './pages.js';
 
 const products = new Map(catalog.map(product => [product.handle, product]));
 const variants = new Map(catalog.flatMap(product => product.variants.map(variant => [variant.id, {product, variant}])));
@@ -18,7 +18,7 @@ function open(id, trigger) {
   const panel = document.getElementById(id);
   opener = trigger || opener;
   panel.showModal();
-  const field = panel.querySelector('[data-option], .drawer-bar [data-close]');
+  const field = panel.querySelector('input[name="size-option"]:enabled, select[data-option]') || panel.querySelector('.drawer-bar [data-close]');
   field?.focus();
 }
 for (const panel of document.querySelectorAll('dialog')) {
@@ -39,7 +39,7 @@ function updateBag() {
   badge.textContent = count;
   badge.closest('a').setAttribute('aria-label', count ? `Shopping bag, ${count} items` : 'Shopping bag');
   if (!lines.length) {
-    bagContent.innerHTML = '<p>Your bag is empty.</p><a class="button" href="/shop">Explore gear</a><p><a class="text-link" href="' + base + '/cart">View Shopify bag</a></p>';
+    bagContent.innerHTML = '<p>Your bag is empty.</p><a class="button" href="/shop">Explore gear</a>';
     return;
   }
   let subtotal = 0;
@@ -59,8 +59,8 @@ function updateBag() {
       <span>${currency.format(variant.price * quantity)}</span></article>`;
   }).join('');
   bagContent.innerHTML = `${items}<div class="bag-summary"><p><strong>Subtotal</strong> <span>${currency.format(subtotal)}</span></p>
-    ${available ? '<button class="button" type="button" data-checkout>Continue to Shopify checkout</button><p role="status" data-checkout-status></p>' : '<p>Remove unavailable items to continue.</p>'}
-    <small>Shopify confirms availability and final totals.</small></div>`;
+    ${available ? '<button class="button" type="button" data-checkout>Checkout</button><p role="status" data-checkout-status></p>' : '<p>Remove unavailable items to continue.</p>'}
+    <small>Shipping and taxes are confirmed at checkout.</small></div>`;
 }
 updateBag();
 bagContent.addEventListener('click', async event => {
@@ -103,31 +103,90 @@ function setImage(container, src) {
   }
 }
 
+function selectedOptions(form) {
+  const values = [];
+  for (const field of form.querySelectorAll('select[data-option], input[data-option]:checked')) {
+    values[Number(field.dataset.option)] = field.value;
+  }
+  return values;
+}
+
 function currentVariant(form, product) {
-  const values = [...form.querySelectorAll('[data-option]')].map(field => field.value);
+  const values = selectedOptions(form);
   return product.variants.find(variant => variant.values.every((value, index) => value === values[index]));
 }
+
 document.addEventListener('change', event => {
   const field = event.target.closest('[data-option]');
   if (!field) return;
   const form = field.closest('[data-purchase]');
   const product = products.get(form.dataset.purchase);
+  const index = sizeIndex(product);
+  const values = selectedOptions(form);
+  for (const size of form.querySelectorAll('input[name="size-option"]')) {
+    size.disabled = !product.variants.some(variant => variant.available &&
+      variant.values[index] === size.value &&
+      variant.values.every((value, n) => n === index || value === values[n]));
+    if (size.disabled) size.checked = false;
+  }
   const variant = currentVariant(form, product);
+  const needsSize = index >= 0 && !selectedOptions(form)[index];
+  const hasSize = form.querySelector('input[name="size-option"]:enabled');
   const action = form.querySelector('.purchase-button');
-  action.disabled = !variant?.available;
-  action.textContent = !variant ? 'Combination unavailable' : variant.available ? 'Add to bag' : 'Sold out';
+  action.disabled = needsSize ? !hasSize : !variant?.available;
+  action.textContent = action.disabled ? 'Sold out' : needsSize ? 'Choose a size' : 'Add to bag';
   const variantPrice = form.querySelector('.variant-price');
   variantPrice.textContent = variant ? currency.format(variant.price) : '';
   variantPrice.hidden = !variant || (form.closest('.product-order') && variant.price === product.price);
-  const fallback = form.parentElement.querySelector('.hosted-product-link');
-  if (fallback) fallback.href = product.url + (variant ? '?variant=' + variant.id : '');
-  if (variant?.image) {
-    const gallery = form.closest('.product-detail-layout')?.querySelector('[data-gallery]');
-    const source = variant.image.split('?')[0];
-    const thumb = [...(gallery?.querySelectorAll('[data-image]') || [])].find(t => t.dataset.image.split('?')[0] === source);
-    setImage(gallery, thumb?.dataset.image || variant.image);
+  const stickyButton = form.parentElement.querySelector('[data-mobile-purchase]');
+  if (stickyButton) {
+    stickyButton.textContent = action.textContent;
+    stickyButton.disabled = action.disabled;
+    stickyButton.previousElementSibling.textContent = variant ? currency.format(variant.price) :
+      (product.from ? 'From ' : '') + currency.format(product.price);
   }
+  const preview = variant || product.variants.find(v =>
+    v.available && v.values.every((value, n) => n === index || value === values[n]));
+  if (preview?.image) setImage(form.closest('.product-detail-layout')?.querySelector('[data-gallery]'), preview.image);
 });
+
+const productAction = document.querySelector('.product-order .purchase-button');
+const mobilePurchase = document.querySelector('.mobile-purchase');
+if (productAction && mobilePurchase) {
+  function updateMobilePurchase() {
+    mobilePurchase.hidden = productAction.getBoundingClientRect().top <= innerHeight ||
+      Boolean(document.querySelector('dialog[open]'));
+  }
+  window.addEventListener('scroll', updateMobilePurchase, {passive:true});
+  window.addEventListener('resize', updateMobilePurchase);
+  for (const dialog of document.querySelectorAll('dialog')) {
+    dialog.addEventListener('close', updateMobilePurchase);
+  }
+  updateMobilePurchase();
+  mobilePurchase.querySelector('button').addEventListener('click', () => {
+    const form = productAction.form;
+    const size = form.querySelector('input[name="size-option"]:enabled');
+    if (size && !form.querySelector('input[name="size-option"]:checked')) {
+      form.scrollIntoView({block:'center'});
+      size.focus({preventScroll:true});
+      return;
+    }
+    form.requestSubmit(productAction);
+  });
+}
+
+for (const gallery of document.querySelectorAll('[data-gallery]')) {
+  const stage = gallery.querySelector('.gallery-images');
+  const count = gallery.querySelector('[data-gallery-count]');
+  const thumbs = [...gallery.querySelectorAll('[data-image]')];
+  if (!count) continue;
+  stage.addEventListener('scroll', () => {
+    if (!stage.clientWidth) return;
+    const index = Math.min(thumbs.length - 1, Math.round(stage.scrollLeft / stage.clientWidth));
+    count.textContent = `${index + 1} / ${thumbs.length}`;
+    for (const [n, thumb] of thumbs.entries()) thumb.setAttribute('aria-pressed', String(n === index));
+  }, {passive:true});
+}
 
 document.addEventListener('submit', event => {
   const form = event.target.closest('[data-purchase]');

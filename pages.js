@@ -11,6 +11,7 @@ const sections = [
   ['shop-goods', 'Shop Goods', p => p.cat === 6]
 ];
 const sectionLink = slug => slug === 'shop-goods' ? '/supplies' : `/shop?collection=${slug}#gear`;
+const apparelCollections = sections.filter(([slug]) => slug !== 'best-sellers' && slug !== 'shop-goods');
 const categoryCollections = {1:'shirts', 2:'outerwear', 3:'bottoms', 4:'hats', 6:'shop-goods'};
 const featuredHandles = new Set([
   'nbss-classic-crewneck-t-shirt', 'nbss-shackle-jogger-sweatpants',
@@ -49,6 +50,7 @@ export function shell(path, content) {
   <header class="site-header">
     <div class="header-menu">
       <button class="icon-button" type="button" data-open="menu-panel" aria-label="Open menu">${menuIcon}</button>
+      <a class="header-shop" href="/shop#gear">Shop</a>
     </div>
     <a class="brand" href="/" aria-label="New Bedford Ship Supply home">${logo}</a>
     <div class="header-tools">
@@ -103,7 +105,7 @@ export function card(p) {
         <img src="${p.image}" alt="${esc(p.name)}" loading="lazy">
         ${secondary ? `<img class="secondary-photo" src="${esc(secondary)}" alt="" loading="lazy">` : ''}
       </a>
-      <button class="quick-trigger icon-button" type="button" data-quick="${p.handle}" aria-label="Quick add ${esc(p.name)}"${p.variants.some(v => v.available) ? '' : ' disabled'}>+</button>
+      <button class="quick-trigger icon-button" type="button" data-quick="${p.handle}" aria-label="Choose options for ${esc(p.name)}"${p.variants.some(v => v.available) ? '' : ' disabled'}>${p.variants.some(v => v.available) ? 'Choose options' : 'Sold out'}</button>
     </div>
     <a class="product-label" href="${productPath(p)}"><h3>${esc(p.name)}</h3><span>${price(p)}</span></a>
     ${colors > 1 || !p.variants.some(v => v.available) ? `<p class="product-note">${colors > 1 ? colors + ' colors' : 'Sold out'}</p>` : ''}
@@ -120,7 +122,7 @@ function campaign(title, image, href, heading = 'h2') {
   return `<section class="campaign">
     <a class="campaign-media" href="${href}" tabindex="-1" aria-hidden="true">${photo(image.src, image.alt, '', heading === 'h1')}</a>
     <div class="campaign-content"><${heading}>${title}</${heading}>
-      <a class="text-link" href="${href}">Shop the collection</a>
+      <a class="text-link" href="${href}">${heading === 'h1' ? 'Shop apparel' : 'Shop the collection'}</a>
     </div>
   </section>`;
 }
@@ -164,7 +166,7 @@ function waterfrontRail() {
 }
 
 export function home() {
-  return `${campaign('Made of the Ocean.', homeSlides[0], '/shop', 'h1')}
+  return `${campaign('Made of the Ocean.', homeSlides[0], '/shop#gear', 'h1')}
   ${rail('Best Sellers', matchingProducts().slice(0, 4), sectionLink('best-sellers'))}
   ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, sectionLink('hats'))}
   ${rail('Headwear', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
@@ -204,11 +206,11 @@ export function shop(state = {}) {
     <h1>Best Sellers</h1>
     <div class="product-grid">${matchingProducts().slice(0, 4).map(card).join('')}</div>
   </section>
-  ${shopCategories(true)}
   <section class="shop-catalog" id="gear" aria-label="Apparel and accessories from New Bedford.">
+    <nav class="shop-category-bar" aria-label="Shop clothing categories">${[['', 'All Gear'], ...apparelCollections].map(([slug, label]) =>
+      `<a href="${shopLink({collection:slug})}#gear" data-collection="${slug}">${label}</a>`).join('')}</nav>
     <h2 class="shop-grid-title" id="active-category">All Gear</h2>
     <div class="shop-toolbar">
-      <a class="text-link" href="/shop#gear" data-collection="">Show all</a>
       <p class="result-count" role="status" id="result-count">${matchingProducts(state).length} products</p>
       <div class="shop-controls">
         <label>Sort:<select id="sort"><option value="featured">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name A–Z</option></select></label>
@@ -218,11 +220,14 @@ export function shop(state = {}) {
     ${drawer('filters-panel','Refine',`<div class="drawer-inner shop-filters">
       <details open><summary>Shop by category</summary><nav class="categories" aria-label="Product categories">${[['', 'All Gear'], ...sections.slice(1)].map(([slug, label]) =>
       `<a href="${shopLink({collection:slug})}#gear" data-collection="${slug}">${label}</a>`).join('')}</nav></details>
+      <label for="size-filter">In-stock size</label>
+      <select id="size-filter"><option value="">Any size</option>${availableSizes().map(size => `<option value="${esc(size)}">${esc(size)}</option>`).join('')}</select>
       <details open><summary>Search</summary><label class="shop-search">Search gear<input id="search" type="search" value="${esc(query)}"></label></details>
       <button type="button" class="button" data-close>View products</button><a class="text-link" href="/shop#gear">Clear</a>
     </div>`, 'left')}
     <div id="results">${results(state)}</div>
   </section>
+  ${shopCategories(true)}
   ${waterfrontRail()}`;
 }
 
@@ -234,11 +239,23 @@ export function searchPage() {
   </section>`;
 }
 
-export function matchingProducts({category = 0, collection = '', query = '', sort = 'featured'} = {}) {
-  const words = query.trim().toLowerCase().split(/\s+/);
+export const sizeIndex = p => p.options.findIndex(option => option.toLowerCase() === 'size');
+const availableSizes = () => [...new Set(catalog.filter(p => p.cat !== 5).flatMap(p =>
+  p.variants.filter(v => v.available).map(v => v.values[sizeIndex(p)]).filter(Boolean)))];
+const searchTerms = value => value.toLowerCase()
+  .replace(/\b(?:t[\s-]?shirts?|tees?)\b/g, 'tee')
+  .replace(/\b(?:hats?|caps?|headwear)\b/g, 'headwear')
+  .replace(/\bhoodies\b/g, 'hoodie')
+  .replace(/\b(?:sweatpants|joggers?)\b/g, 'jogger')
+  .replace(/\bsize\b/g, ' ')
+  .replace(/[^a-z0-9]+/g, ' ').trim();
+
+export function matchingProducts({category = 0, collection = '', query = '', sort = 'featured', size = ''} = {}) {
+  const words = searchTerms(query).split(/\s+/).filter(Boolean);
   const section = sections.find(([slug]) => slug === collection);
   const list = catalog.filter(p => p.cat !== 5 && (!category || p.cat === category) && (!section || section[2](p)) &&
-    words.every(word => [p.name, cats[p.cat], ...p.variants.map(v => v.name)].join(' ').toLowerCase().includes(word)));
+    (!size || p.variants.some(v => v.available && v.values[sizeIndex(p)] === size)) &&
+    words.every(word => searchTerms([p.name, cats[p.cat], ...p.variants.map(v => v.name)].join(' ')).includes(word)));
   if (sort === 'low') list.sort((a,b) => a.price - b.price);
   if (sort === 'high') list.sort((a,b) => b.price - a.price);
   if (sort === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
@@ -253,15 +270,17 @@ export function shopState(search) {
     collection: sections.find(([slug]) => slug === params.get('collection'))?.[0] || categoryCollections[category] || '',
     category: 0,
     query: params.get('q') || '',
+    size: availableSizes().find(size => size === params.get('size')) || '',
     sort: ['low','high','name'].includes(sort) ? sort : 'featured'
   };
 }
 
-export function shopLink({category, collection, query, sort}) {
+export function shopLink({category, collection, query, sort, size}) {
   const params = new URLSearchParams();
   if (collection) params.set('collection', collection);
   if (category) params.set('category', category);
   if (query) params.set('q', query);
+  if (size) params.set('size', size);
   if (sort && sort !== 'featured') params.set('sort', sort);
   return params.size ? `/shop?${params}` : '/shop';
 }
@@ -279,7 +298,7 @@ export function results(state, now = Date.now()) {
   if (!list.length) return state.collection === 'shop-goods' && !state.query?.trim()
     ? '<p>Shop Goods are available through the <a class="text-link" href="/supplies">Front Street chandlery</a>.</p>'
     : '<p>No matching products. Try another search.</p>';
-  if (state.collection || state.category || state.query?.trim() || (state.sort && state.sort !== 'featured')) {
+  if (state.collection || state.category || state.size || state.query?.trim() || (state.sort && state.sort !== 'featured')) {
     return productSection(sections.find(([slug]) => slug === state.collection)?.[1] || (state.category ? cats[state.category] : 'Gear'), list);
   }
   const cutoff = now - 30 * 24 * 60 * 60 * 1000;
@@ -354,13 +373,25 @@ export function purchaseControls(p, first, showPrice = true) {
   return `<form class="purchase-form" data-purchase="${p.handle}">
     <p class="variant-price"${!showPrice && first.price === p.price ? ' hidden' : ''}>${currency.format(first.price)}</p>
     <div class="product-options">
-      ${p.options.map((name, i) => `<label>${esc(name === 'Sleeve length type' ? 'Length' : name)}
-        <select data-option="${i}">${[...new Set(p.variants.map(v => v.values[i]))].map(value =>
-          `<option value="${esc(value)}"${value === first.values[i] ? ' selected' : ''}>${esc(value)}</option>`).join('')}</select>
-      </label>`).join('')}
+      ${p.options.map((name, i) => {
+        const values = [...new Set(p.variants.map(v => v.values[i]))];
+        if (i === sizeIndex(p)) {
+          return `<fieldset class="size-picker"><legend>Size</legend><div class="size-choices">${values.map(value => {
+            const available = p.variants.some(v => v.available && v.values[i] === value &&
+              v.values.every((option, n) => n === i || option === first.values[n]));
+            return `<label><input type="radio" name="size-option" data-option="${i}" value="${esc(value)}" required${available ? '' : ' disabled'}><span>${esc(value)}</span></label>`;
+          }).join('')}</div><details class="size-fit"><summary>Size &amp; Fit</summary>
+            <p>Check Product details for garment-specific fit notes. If you’re between sizes, <a href="/contact">ask us about fit</a> before ordering.</p>
+          </details></fieldset>`;
+        }
+        return `<label>${esc(name === 'Sleeve length type' ? 'Length' : name)}
+          <select data-option="${i}">${values.map(value =>
+            `<option value="${esc(value)}"${value === first.values[i] ? ' selected' : ''}>${esc(value)}</option>`).join('')}</select>
+        </label>`;
+      }).join('')}
       <label>Quantity<input name="quantity" type="number" min="1" max="99" value="1" required></label>
     </div>
-    <button class="button purchase-button" type="submit"${first.available ? '' : ' disabled'}>${first.available ? 'Add to bag' : 'Sold out'}</button>
+    <button class="button purchase-button" type="submit"${first.available ? '' : ' disabled'}>${!first.available ? 'Sold out' : sizeIndex(p) >= 0 ? 'Choose a size' : 'Add to bag'}</button>
     <p class="purchase-status" role="status"></p>
   </form>`;
 }
@@ -374,17 +405,19 @@ export function product(p) {
       <div class="product-info">
         <div class="product-title"><h1>${esc(p.name)}</h1><p>${price(p)}</p></div><div class="product-details">
         <details class="product-description"><summary>Product details</summary>${p.description.map(line => `<p>${esc(line)}</p>`).join('')}</details>
-        <details class="product-description"><summary>Shipping &amp; returns</summary><p>Free shipping on all orders. <a class="text-link" href="/policies/refund-policy">Read the return policy</a>.</p></details></div>
+        </div>
       </div>
       <div class="product-gallery" data-gallery>
         <div class="gallery-images">${gallery(p).map((src,i) =>
           `<a class="photo product-detail-image" href="${esc(src)}" target="_blank" rel="noopener" aria-label="Open full-size product image ${i+1}"><img src="${esc(src)}" alt="${esc(p.name)} · image ${i+1}"${i === 0 ? ' fetchpriority="high"' : ' decoding="async"'}></a>`).join('')}</div>
+        ${gallery(p).length > 1 ? `<p class="gallery-counter"><span data-gallery-count>1 / ${gallery(p).length}</span> · Swipe for more photos</p>` : ''}
         <div class="gallery-thumbs" aria-label="Product photographs">${gallery(p).map((src,i) =>
           `<button type="button" data-image="${esc(src)}" aria-label="View image ${i+1}" aria-pressed="${i===0}"></button>`).join('')}</div>
       </div>
       <div class="product-order">
         ${purchaseControls(p,first,false)}
-        <a class="hosted-product-link" href="${p.url}?variant=${first.id}">View on the NBSS store</a>
+        <p class="purchase-delivery">Free shipping on all orders · <a href="/policies/refund-policy">30-day return policy</a></p>
+        ${first.available ? `<div class="mobile-purchase" hidden><span>${price(p)}</span><button type="button" class="button" data-mobile-purchase>${sizeIndex(p) >= 0 ? 'Choose a size' : 'Add to bag'}</button></div>` : ''}
       </div>
     </div>
   </section>

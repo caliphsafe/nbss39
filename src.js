@@ -17,11 +17,13 @@ window.addEventListener('pageshow', updateNavigation);
 const search = document.querySelector('#search');
 if (search) {
   const sort = document.querySelector('#sort');
+  const size = document.querySelector('#size-filter');
   const categories = [...document.querySelectorAll('[data-collection]')];
   const update = () => {
     const state = shopState(location.search);
     search.value = state.query;
     sort.value = state.sort;
+    size.value = state.size;
     for (const link of categories) {
       const collection = link.dataset.collection;
       const active = collection === state.collection;
@@ -51,6 +53,10 @@ if (search) {
   });
   sort.addEventListener('change', () => {
     history.pushState(null, '', shopLink({...shopState(location.search), sort: sort.value}) + location.hash);
+    update();
+  });
+  size.addEventListener('change', () => {
+    history.pushState(null, '', shopLink({...shopState(location.search), size:size.value}) + '#gear');
     update();
   });
   window.addEventListener('popstate', update);
