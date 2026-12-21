@@ -110,14 +110,6 @@ export function card(p) {
   </article>`;
 }
 
-const collections = [
-  [1, topsImage.src, topsImage.alt],
-  [3, 'bottoms.jpg', 'Tall black deck boots with red bands'],
-  [4, 'headwear.jpg', 'Olive NBSS cap with an embroidered helm'],
-  [2, outerwearImage.src, outerwearImage.alt],
-  [5, 'youth.jpg', 'Youth NBSS hoodie']
-];
-
 function merchandise(title, group, href) {
   if (!group.length) return '';
   return `<section class="section merchandise"><div class="section-heading"><h2>${title}</h2><a class="text-link" href="${href}">View all ${arrow}</a></div>
@@ -143,13 +135,22 @@ function rail(title, products, href = '/shop#gear') {
     <div class="rail-footer"><a class="text-link" href="${href}">View all</a></div></section>`;
 }
 
-function categoryTiles(categories, className = '') {
-  return `<div class="category-tiles ${className}">${categories.map(category => {
-    const [, file, alt] = collections.find(entry => entry[0] === category);
-    return `<a class="category-tile collection-${category}" href="${collectionLink(category)}">
-      ${photo(file.startsWith('/') ? file : '/images/' + file, alt)}<span>${cats[category]}</span>
-    </a>`;
-  }).join('')}</div>`;
+function shopCategories() {
+  const images = {
+    hats: {src:'/images/headwear.jpg', alt:'An NBSS cap'},
+    outerwear: outerwearImage,
+    shirts: topsImage,
+    bottoms: {src:'/images/bottoms.jpg', alt:'NBSS deck boots'},
+    'shop-goods': {src:imagePath(2252), alt:'Tools and hardware inside the chandlery'}
+  };
+  const tiles = sections.filter(([slug]) => slug in images).map(([slug, label]) => {
+    const {src, alt} = images[slug];
+    return `<a class="category-tile" href="${sectionLink(slug)}">${photo(src, alt)}<span>${label}</span></a>`;
+  }).join('');
+  return `<section class="shop-explore">
+    <h2>Shop by category</h2>
+    <div class="category-tiles">${tiles}</div>
+  </section>`;
 }
 
 function waterfrontRail() {
@@ -171,21 +172,7 @@ export function home() {
   ${rail('Headwear', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
   ${campaign('Outerwear', outerwearImage, sectionLink('outerwear'))}
   ${rail('Outerwear', categoryProducts(2).slice(0, 4), sectionLink('outerwear'))}
-  <section class="shop-explore">
-    <h2>Shop by category</h2>
-    <div class="category-tiles home-category-tiles">${sections.map(([slug, label], index) => {
-      const images = [
-        [homeSlides[1].src, homeSlides[1].alt],
-        ['/images/headwear.jpg', 'An NBSS cap'],
-        [outerwearImage.src, outerwearImage.alt],
-        [topsImage.src, topsImage.alt],
-        ['/images/bottoms.jpg', 'NBSS deck boots'],
-        [imagePath(2252), 'Tools and hardware inside the chandlery']
-      ];
-      const [src, alt] = images[index];
-      return `<a class="category-tile" href="${sectionLink(slug)}">${photo(src, alt)}<span>${label}</span></a>`;
-    }).join('')}</div>
-  </section>
+  ${shopCategories()}
   <section class="home-story" aria-labelledby="home-story-title">
     <figure class="home-story-image">
       ${photo(imagePath(1629), 'Front Street and the New Bedford waterfront at dusk')}
@@ -244,7 +231,7 @@ export function shop(state = {}) {
   </section>
   ${merchandise('From the shop', featured, '/shop#gear')}
   ${merchandise('Outerwear', categoryProducts(2), collectionLink(2))}
-  <section class="shop-explore"><h2>Shop by category</h2>${categoryTiles([1, 2, 3, 4, 5])}</section>
+  ${shopCategories()}
   ${waterfrontRail()}`;
 }
 
