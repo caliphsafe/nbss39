@@ -159,7 +159,7 @@ function waterfrontRail() {
     [1011, 'A steel shackle held in work gloves'],
     [2260, 'Fishing boats moored along the wharf'],
     [1930, 'Fishing gear stacked on the deck'],
-    [2252, 'Rigging and hardware inside the chandlery']
+    [2044, 'A fishing vessel on New Bedford’s working waterfront']
   ];
   return `<section class="waterfront-rail" aria-label="For the working waterfront"><h2>For the working waterfront.</h2>
     <div class="waterfront-images">${images.map(([id, alt]) => photo(imagePath(id), alt)).join('')}</div></section>`;
