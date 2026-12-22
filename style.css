@@ -2026,4 +2026,156 @@ dialog.product-image-viewer::backdrop {
   }
 
 }
+/* NBSS photographic color selectors */
+
+.purchase-form .color-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.purchase-form .color-choice {
+  position: relative;
+  min-width: 0;
+}
+
+.purchase-form
+.color-choice.has-color-photo {
+  width: 84px;
+}
+
+.purchase-form
+.color-choice .color-choice-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 4px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #d9dee2;
+  color: #101d2d;
+}
+
+.purchase-form
+.color-choice .color-choice-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: contain;
+  object-position: center;
+  background: #f5f5f5;
+}
+
+.purchase-form
+.color-choice .color-choice-name {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 5px 2px;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+}
+
+.purchase-form
+.color-choice:hover
+.color-choice-content {
+  border-color: #223963;
+}
+
+.purchase-form
+.color-choice input:checked
++ .color-choice-content {
+  background: #ffffff;
+  border-color: #223963;
+  box-shadow: inset 0 0 0 1px #223963;
+  color: #223963;
+}
+
+.purchase-form
+.color-choice input:checked
++ .color-choice-content
+.color-choice-name {
+  font-weight: 700;
+  color: #223963;
+}
+
+.purchase-form
+.color-choice.is-text-color
+.color-choice-content {
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+.purchase-form
+.color-choice.is-text-color
+.color-choice-name {
+  font-size: 12px;
+}
+
+.product-detail-v2
+.purchase-form
+.color-choice .color-choice-content {
+  min-height: 0;
+  min-width: 0;
+  padding: 4px;
+}
+
+.product-detail-v2
+.purchase-form
+.color-choice .color-choice-name {
+  min-height: 0;
+  min-width: 0;
+  padding: 5px 2px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 10px;
+}
+
+.product-detail-v2
+.purchase-form
+.color-choice input:checked
++ .color-choice-content {
+  background: #ffffff;
+  border-color: #223963;
+  color: #223963;
+}
+
+@media (max-width: 767px) {
+
+  .purchase-form
+  .color-choice.has-color-photo {
+    width: 70px;
+  }
+
+  .purchase-form
+  .color-choice .color-choice-name {
+    font-size: 9px;
+  }
+
+  .product-detail-v2
+  .purchase-form
+  .color-choice .color-choice-name {
+    font-size: 9px;
+  }
+
+}
 
