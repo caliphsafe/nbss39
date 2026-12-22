@@ -107,7 +107,7 @@ export function colorGallery(p,color,preferredImage){
   const fallback=gallery(p).map(src=>({src,alt:(p.photoDetails||[]).find(photo=>photo.src.split('?')[0]===src.split('?')[0])?.alt||p.name}));
   if(mapped.length){
     const ordered=[...new Set([preferredImage,...mapped].filter(Boolean))];
-    return [...ordered.map(src=>({src:mediaSrc(src),alt:p.name+', '+color})),...fallback.filter(photo=>!ordered.some(src=>src.split('?')[0]===photo.src.split('?')[0]))];
+    return [...ordered.map(src=>({src:mediaSrc(src),alt:(p.photoDetails||[]).find(photo=>photo.src.split('?')[0]===src.split('?')[0])?.alt||p.name})),...fallback.filter(photo=>!ordered.some(src=>src.split('?')[0]===photo.src.split('?')[0]))];
   }
   return fallback;
 }
@@ -405,6 +405,9 @@ export function purchaseControls(p, first, showPrice = true) {
           }).join('')}</div><details class="size-fit"><summary>Size &amp; Fit</summary>
             <p>Check Product details for garment-specific fit notes. If you’re between sizes, <a href="/contact">ask us about fit</a> before ordering.</p>
           </details></fieldset>`;
+        }
+        if(colorOption(name)){
+          return `<fieldset class="size-picker"><legend>Color</legend><div class="size-choices color-choices">${values.map(value=>`<label><input type="radio" name="color-option" data-option="${i}" value="${esc(value)}" required${value===first.values[i]?' checked':''}><span>${esc(value)}</span></label>`).join('')}</div></fieldset>`;
         }
         return `<label>${esc(name === 'Sleeve length type' ? 'Length' : name)}
           <select data-option="${i}">${values.map(value =>

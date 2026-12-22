@@ -19,7 +19,7 @@ function open(id, trigger) {
   const panel = document.getElementById(id);
   opener = trigger || opener;
   panel.showModal();
-  const field = panel.querySelector('input[name="size-option"]:enabled, select[data-option]') || panel.querySelector('.drawer-bar [data-close]');
+  const field = panel.querySelector('input[name="size-option"]:enabled, input[name="color-option"]:checked, select[data-option]') || panel.querySelector('.drawer-bar [data-close]');
   field?.focus();
 }
 for (const panel of document.querySelectorAll('dialog')) {
