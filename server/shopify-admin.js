@@ -29,9 +29,15 @@ export function tokenError(status, raw, requestId='') {
   let explanation='';
   if(reason==='invalid_request'||reason==='unclassified'){
     let parsed=null;try{parsed=JSON.parse(source)}catch{}
-    let value=typeof parsed?.error_description==='string'?parsed.error_description:
-      typeof parsed?.error==='string'&&parsed.error.includes(' ')?parsed.error:
-      /^oauth error\s+\w+\s*:/i.test(source)?source.replace(/^oauth error\s+\w+\s*:\s*/i,''):'';
+    const explain = obj => {
+      if(typeof obj==='string')return obj;
+      if(Array.isArray(obj))return obj.map(explain).filter(Boolean).join('; ');
+      if(obj&&typeof obj==='object')return ['error_description','description','message','errors','error'].map(k=>explain(obj[k])).filter(Boolean).join('; ');
+      return '';
+    };
+    let value=parsed?explain(parsed):source.trim();
+    value=value.replace(/^oauth error\s+\w+\s*:\s*/i,'');
+    if(value==='invalid_request')value='';
     if(value&&!/[<>]/.test(value)){
       for(const secret of [clientId(),clientSecret(),process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN,process.env.ADMIN_PASSWORD,process.env.ADMIN_SESSION_SECRET]){
         if(secret)value=value.split(secret).join('[redacted]');

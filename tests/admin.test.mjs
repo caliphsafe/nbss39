@@ -35,6 +35,7 @@ test('Shopify token errors distinguish app ownership, install and credential pro
   const ambiguous=tokenError(400,JSON.stringify({error:'invalid_request',error_description:'The request is invalid. '+process.env.SHOPIFY_CLIENT_SECRET}));
   assert.match(ambiguous.message,/The request is invalid/);
   assert.doesNotMatch(ambiguous.message,/test-secret/);
+  assert.match(tokenError(400,JSON.stringify({errors:'Oauth error invalid_request: Not available for this app.'})).message,/Not available for this app/);
 });
 test('configuration errors identify the relevant variable without revealing secrets',async()=>{
   const saved=process.env.ADMIN_PASSWORD, secret=process.env.ADMIN_SESSION_SECRET;
