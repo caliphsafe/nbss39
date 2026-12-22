@@ -1,5 +1,12 @@
 import catalog from './catalog.js';
-import {colorOption,colorKey,defaultVariant,labeledPhotos} from './photo-labels.js';
+import {
+  colorOption,
+  colorKey,
+  defaultVariant,
+  labeledPhotos,
+  parsePhotoLabel
+} from './photo-labels.js';
+
 
 export const base = 'https://nbshipsupply.com';
 const cats = ['All', 'Tops', 'Outerwear', 'Bottoms', 'Headwear', 'Youth', 'Shop Goods'];
@@ -96,121 +103,234 @@ export function gallery(p) {
   const images = [...unique.values()];
   return [p.image, ...images.filter(src=>src.split('?')[0]!==p.image.split('?')[0]).map(mediaSrc)];
 }
-export function colorGallery(p, color, preferredImage) {
+export function colorGallery(
+  p,
+  color,
+  preferredImage,
+  strict = false
+) {
+
   const index = p.options.findIndex(colorOption);
 
-  const matching = index >= 0 && color
+  const selectedColor = colorKey(color);
+
+  const imageKey = src =>
+    String(src || '').split('?')[0];
+
+  const details = (p.photoDetails || [])
+    .filter(photo => photo?.src)
+    .map(photo => {
+
+      const label = parsePhotoLabel(photo.alt);
+
+      return {
+        ...photo,
+        color: label.color,
+        view: label.view
+      };
+
+    });
+
+  const matching = index >= 0 && selectedColor
     ? p.variants.filter(
-        v => colorKey(v.values[index]) === colorKey(color)
+        variant =>
+          colorKey(variant.values[index]) ===
+          selectedColor
       )
     : [];
 
-  const selectedImage =
-    preferredImage ||
-    matching.find(v => v.image)?.image;
-
-  const photos = labeledPhotos(
-    p.photoDetails || [],
-    color,
-    selectedImage
+  const matchingImages = new Set(
+    matching
+      .map(variant => imageKey(variant.image))
+      .filter(Boolean)
   );
 
-  const getView = photo => {
-    const explicit = String(photo.view || '').toLowerCase();
-
-    if (explicit === 'front') return 'Front';
-    if (explicit === 'back') return 'Back';
-    if (explicit === 'detail') return 'Detail';
-
-    const alt = String(photo.alt || '');
-
-    if (/\bfront\b/i.test(alt)) return 'Front';
-    if (/\bback\b/i.test(alt)) return 'Back';
-    if (/\bdetail\b/i.test(alt)) return 'Detail';
-
-    return '';
-  };
-
-  const normalize = (photo, i) => ({
-    src: mediaSrc(photo.src),
-    alt: photo.alt || p.name,
-    view: getView(photo) || (i === 0 ? 'Front' : 'Photo')
-  });
-
-  const sortPhotos = items => {
-    const order = {
-      Front: 0,
-      Back: 1,
-      Detail: 2,
-      Photo: 3
-    };
-
-    return items.sort(
-      (a, b) => order[a.view] - order[b.view]
-    );
-  };
-
-  const uniquePhotos = items => {
-    const seen = new Set();
-
-    return items.filter(photo => {
-      if (!photo.src) return false;
-
-      const key = photo.src.split('?')[0];
-
-      if (seen.has(key)) return false;
-
-      seen.add(key);
-
-      return true;
-    });
-  };
-
-  if (photos.length) {
-    return sortPhotos(
-      uniquePhotos(photos.map(normalize))
-    );
-  }
-
-  const mapped = [
-    ...new Set(
-      [selectedImage, ...matching.map(v => v.image)]
-        .filter(Boolean)
-    )
-  ];
+  const otherColorImages = new Set(
+    index >= 0 && selectedColor
+      ? p.variants
+          .filter(variant =>
+            colorKey(variant.values[index]) !==
+            selectedColor
+          )
+          .map(variant => imageKey(variant.image))
+          .filter(Boolean)
+      : []
+  );
 
   const findPhoto = src =>
-    (p.photoDetails || []).find(
+    details.find(
       photo =>
-        photo.src.split('?')[0] === src.split('?')[0]
+        imageKey(photo.src) === imageKey(src)
     );
 
-  if (mapped.length) {
-    return sortPhotos(
-      uniquePhotos(
-        mapped.map((src, i) =>
-          normalize(
-            {
-              src,
-              alt: findPhoto(src)?.alt || p.name,
-              view: findPhoto(src)?.view
-            },
-            i
-          )
-        )
-      )
+  const belongsToColor = src => {
+
+    const photo = findPhoto(src);
+
+    if (photo?.color) {
+      return colorKey(photo.color) ===
+        selectedColor;
+    }
+
+    return (
+      matchingImages.has(imageKey(src)) &&
+      !otherColorImages.has(imageKey(src))
     );
+
+  };
+
+  const selectedImage =
+    preferredImage &&
+    belongsToColor(preferredImage)
+      ? preferredImage
+      : matching.find(
+          variant =>
+            variant.image &&
+            belongsToColor(variant.image)
+        )?.image;
+
+  const viewOrder = {
+    Front: 0,
+    Back: 1,
+    Detail: 2,
+    Photo: 3
+  };
+
+  const normalize = photo => ({
+    src: mediaSrc(photo.src),
+    alt: photo.alt || p.name,
+    view: photo.view || 'Photo'
+  });
+
+  const organize = photos => {
+
+    const seen = new Set();
+
+    return photos
+      .filter(photo => {
+
+        if (!photo?.src) return false;
+
+        const key = imageKey(photo.src);
+
+        if (seen.has(key)) return false;
+
+        seen.add(key);
+
+        return true;
+
+      })
+      .map(normalize)
+      .sort((a, b) =>
+        (viewOrder[a.view] ?? 3) -
+        (viewOrder[b.view] ?? 3)
+      );
+
+  };
+
+  // Use the exact photographs assigned
+  // to the selected color.
+
+  if (selectedColor) {
+
+    const assigned = labeledPhotos(
+      details,
+      color,
+      selectedImage
+    );
+
+    if (assigned.length) {
+      return organize(assigned);
+    }
+
+    // Fall back only to Shopify variant images
+    // confirmed to belong to this color.
+
+    const mapped = [
+      selectedImage,
+      ...matching.map(variant => variant.image)
+    ]
+      .filter(Boolean)
+      .filter(belongsToColor)
+      .map(src => {
+
+        const photo = findPhoto(src);
+
+        return {
+          src,
+          alt: photo?.alt || p.name,
+          view: photo?.view || 'Photo'
+        };
+
+      });
+
+    if (mapped.length) {
+      return organize(mapped);
+    }
+
+    // Color selector thumbnails must never
+    // use photographs from other colors.
+
+    if (strict) {
+      return [];
+    }
+
+    // General photographs are allowed only
+    // when explicitly labeled as General.
+
+    const general = details.filter(
+      photo => !photo.color && photo.view
+    ).filter(
+      photo =>
+        !otherColorImages.has(imageKey(photo.src))
+    );
+
+    if (general.length) {
+      return organize(general);
+    }
+
+    // No confirmed photograph is available
+    // for the selected color.
+
+    return [{
+      src: '/images/nbss-logo.png',
+      alt: `Product photograph unavailable for ${color}`,
+      view: 'Photo unavailable'
+    }];
+
   }
 
-  const fallback = gallery(p).map((src, i) => ({
-    src,
-    alt: findPhoto(src)?.alt || p.name,
-    view:
-      getView(findPhoto(src) || {}) ||
-      (i === 0 ? 'Front' : 'Photo')
-  }));
+  // Products without a selected color
+  // retain their general product gallery.
 
-  return sortPhotos(uniquePhotos(fallback));
+  const general = labeledPhotos(
+    details,
+    '',
+    preferredImage
+  );
+
+  if (general.length) {
+    return organize(general);
+  }
+
+  if (strict) {
+    return [];
+  }
+
+  const fallback = gallery(p).map(src => {
+
+    const photo = findPhoto(src);
+
+    return {
+      src,
+      alt: photo?.alt || p.name,
+      view: photo?.view || 'Photo'
+    };
+
+  });
+
+  return organize(fallback);
+
 }
 
 export function galleryMarkup(photos) {
@@ -831,22 +951,81 @@ export function purchaseControls(p, first, showPrice = true) {
                   colorKey(value) ===
                   colorKey(selectedColor);
 
-                return `<label class="color-choice">
+                const colorVariant =
+                  availableVariants.find(
+                    variant =>
+                      colorKey(variant.values[i]) ===
+                      colorKey(value)
+                  );
+
+                const colorPhotos = colorGallery(
+                  p,
+                  value,
+                  colorVariant?.image,
+                  true
+                );
+
+                const thumbnail =
+                  colorPhotos.find(
+                    photo => photo.view === 'Front'
+                  ) ||
+                  colorPhotos[0];
+
+                const thumbnailSource = thumbnail?.src
+                  ? thumbnail.src.split('?')[0] +
+                    '?width=240'
+                  : '';
+
+                const displayName = String(value)
+                  .toLowerCase()
+                  .replace(
+                    /(^|[\s-])\S/g,
+                    letter => letter.toUpperCase()
+                  );
+
+                return `<label
+                  class="color-choice${thumbnailSource
+                    ? ' has-color-photo'
+                    : ' is-text-color'
+                  }"
+                  title="${esc(displayName)}"
+                >
 
                   <input
                     type="radio"
                     name="color-option"
                     data-option="${i}"
                     value="${esc(value)}"
+                    aria-label="${esc(displayName)}"
                     required
                     ${checked ? 'checked' : ''}
                   >
 
-                  <span>${esc(value)}</span>
+                  <span class="color-choice-content">
+
+                    ${thumbnailSource
+                      ? `
+                        <img
+                          class="color-choice-photo"
+                          src="${esc(thumbnailSource)}"
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                        >
+                      `
+                      : ''
+                    }
+
+                    <span class="color-choice-name">
+                      ${esc(displayName)}
+                    </span>
+
+                  </span>
 
                 </label>`;
 
               }).join('')}
+
 
             </div>
 
@@ -982,7 +1161,7 @@ export function product(p) {
         <a href="/shop">Shop</a>
         <span aria-hidden="true">/</span>
         <a href="${esc(link(p.cat))}">
-          ${esc(p.cat)}
+          ${esc(cats[p.cat] || 'Shop')}
         </a>
         <span aria-hidden="true">/</span>
         <span aria-current="page">
