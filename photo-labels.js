@@ -9,19 +9,37 @@ export const photoLabel = (title, color, view) =>
     : title;
 
 export function parsePhotoLabel(alt = '') {
-  const match =
-    / \| Color: (.*?) \| View: (Front|Back|Detail)$/.exec(alt || '');
+  const value = String(alt || '').trim();
 
-  return match
-    ? {
-        color: match[1] === 'General' ? '' : match[1],
-        view: match[2]
-      }
-    : {
-        color: '',
-        view: ''
-      };
+  const match =
+    /\s*\|\s*Color:\s*(.*?)\s*\|\s*View:\s*(Front|Back|Detail)\s*$/i.exec(value);
+
+  if (!match) {
+    return {
+      color: '',
+      view: ''
+    };
+  }
+
+  const rawColor = match[1].trim();
+
+  const color =
+    rawColor.toLowerCase() === 'general'
+      ? ''
+      : rawColor;
+
+  const view = views.find(
+    item =>
+      item.toLowerCase() ===
+      match[2].toLowerCase()
+  ) || '';
+
+  return {
+    color,
+    view
+  };
 }
+
 
 export const colorKey = color =>
   String(color || '').trim().toLowerCase();
@@ -124,17 +142,100 @@ export function defaultVariant(product) {
   return available[0] || product.variants[0];
 }
 
-export function labeledPhotos(photos, color, preferred) {
-  if (!color) return [];
+export function labeledPhotos(
+  photos = [],
+  color = '',
+  preferred = ''
+) {
 
-  return photos
-    .filter(photo =>
-      colorKey(parsePhotoLabel(photo.alt).color) ===
-      colorKey(color)
-    )
-    .sort((a, b) =>
-      views.indexOf(parsePhotoLabel(a.alt).view) -
-      views.indexOf(parsePhotoLabel(b.alt).view) ||
-      (b.src === preferred) - (a.src === preferred)
-    );
+  const selectedColor = colorKey(color);
+
+  const imageKey = src =>
+    String(src || '').split('?')[0];
+
+  const preferredKey = imageKey(preferred);
+
+  const viewOrder = {
+    Front: 0,
+    Back: 1,
+    Detail: 2
+  };
+
+  const normalized = photos
+    .filter(photo => photo && photo.src)
+    .map((photo, index) => {
+
+      const label = parsePhotoLabel(
+        photo.alt
+      );
+
+      return {
+        ...photo,
+        color: label.color,
+        view: label.view,
+        originalIndex: index
+      };
+
+    });
+
+  const matching = normalized.filter(photo => {
+
+    if (!photo.view) return false;
+
+    return colorKey(photo.color) ===
+      selectedColor;
+
+  });
+
+  matching.sort((a, b) => {
+
+    const aOrder =
+      viewOrder[a.view] ?? 3;
+
+    const bOrder =
+      viewOrder[b.view] ?? 3;
+
+    if (aOrder !== bOrder) {
+      return aOrder - bOrder;
+    }
+
+    const aPreferred =
+      preferredKey &&
+      imageKey(a.src) === preferredKey
+        ? 1
+        : 0;
+
+    const bPreferred =
+      preferredKey &&
+      imageKey(b.src) === preferredKey
+        ? 1
+        : 0;
+
+    if (aPreferred !== bPreferred) {
+      return bPreferred - aPreferred;
+    }
+
+    return a.originalIndex -
+      b.originalIndex;
+
+  });
+
+  const seen = new Set();
+
+  return matching
+    .filter(photo => {
+
+      const key = imageKey(photo.src);
+
+      if (seen.has(key)) {
+        return false;
+      }
+
+      seen.add(key);
+
+      return true;
+
+    })
+    .map(({originalIndex, ...photo}) => photo);
+
 }
