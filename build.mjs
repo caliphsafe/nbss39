@@ -1,5 +1,6 @@
 import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {createHash} from 'node:crypto';
 import {syncCatalog} from './shopify.js';
 
 const dist = 'dist';
@@ -19,9 +20,17 @@ if (config.token) console.log(`Synced ${catalog.length} NBSS products from Shopi
 // public storefront offline; record only a safe diagnostic in the build log.
 if (process.env.VERCEL_ENV === 'production' && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET) {
   try {
+    // Compare the configured client identifier to the installed app shown by the owner.
+    // Only the match result is logged. No credential values are logged.
+    const idHash=createHash('sha256').update(process.env.SHOPIFY_CLIENT_ID.trim()).digest('hex');
+    console.log('NBSS Staff Admin client ID matches installed app: '+(idHash==='429e8184abc1cf73ee0ff658d8af071a1504af9e967ba92a5e53b9227f31c2ed'?'yes':'NO'));
+    const clientSecret=process.env.SHOPIFY_CLIENT_SECRET.trim();
+    if(clientSecret===process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN?.trim()||clientSecret===process.env.SHOPIFY_CLIENT_ID.trim()||clientSecret===process.env.ADMIN_PASSWORD||clientSecret===process.env.ADMIN_SESSION_SECRET||/^[*•●.]{5,}$/.test(clientSecret))console.warn('NBSS Admin client secret is a repeated or masked value, not an independent app credential.');
     const {gql}=await import('./server/shopify-admin.js');
     await gql('{ shop { myshopifyDomain } }');
     console.log('NBSS Shopify Admin connection verified.');
+    await gql('{active:productsCount(query:"status:active"){count precision} drafts:productsCount(query:"status:draft"){count precision} archived:productsCount(query:"status:archived"){count precision}}');
+    console.log('NBSS staff overview query verified.');
   } catch (error) {
     console.warn('NBSS Shopify Admin connection unavailable: '+error.message);
   }

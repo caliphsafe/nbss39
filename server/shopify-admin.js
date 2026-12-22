@@ -54,8 +54,8 @@ async function getToken() {
   if (!adminConfigured()) throw new Error('Shopify Admin credentials are not configured in Vercel.');
   refresh ??= (async()=>{
     const response=await fetch(`https://${domain()}/admin/oauth/access_token`,{
-      method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},redirect:'error',
-      body:new URLSearchParams({grant_type:'client_credentials',client_id:clientId(),client_secret:clientSecret()}),
+      method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},redirect:'error',
+      body:new URLSearchParams({grant_type:'client_credentials',client_id:clientId(),client_secret:clientSecret()}).toString(),
       signal:AbortSignal.timeout(12000)
     });
     const raw=await response.text();
@@ -70,7 +70,7 @@ export function errors(list) {
 }
 export async function gql(query,variables={}) {
   const response=await fetch(`https://${domain()}/admin/api/${version}/graphql.json`,{
-    method:'POST',headers:{'Content-Type':'application/json','X-Shopify-Access-Token':await getToken()},
+    method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','X-Shopify-Access-Token':await getToken()},
     body:JSON.stringify({query,variables}),redirect:'error',signal:AbortSignal.timeout(20000)
   });
   if(response.status===401) expiresAt=0;
