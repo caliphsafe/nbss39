@@ -96,27 +96,212 @@ export function gallery(p) {
   const images = [...unique.values()];
   return [p.image, ...images.filter(src=>src.split('?')[0]!==p.image.split('?')[0]).map(mediaSrc)];
 }
-export function colorGallery(p,color,preferredImage){
-  const photos=labeledPhotos(p.photoDetails||[],color,preferredImage||p.variants.find(v=>v.values[p.options.findIndex(colorOption)]===color&&v.image)?.image);
-  if(photos.length)return photos.map(photo=>({src:mediaSrc(photo.src),alt:photo.alt}));
-  const index=p.options.findIndex(colorOption);
-  const matching=index>=0&&color?p.variants.filter(v=>colorKey(v.values[index])===colorKey(color)):[];
-  const mapped=[...new Set(matching.map(v=>v.image).filter(Boolean))];
-  // Legacy products retain their existing gallery, led by Shopify's actual
-  // variant image when available. Labeled colors use only their own photos.
-  const fallback=gallery(p).map(src=>({src,alt:(p.photoDetails||[]).find(photo=>photo.src.split('?')[0]===src.split('?')[0])?.alt||p.name}));
-  if(mapped.length){
-    const ordered=[...new Set([preferredImage,...mapped].filter(Boolean))];
-    return [...ordered.map(src=>({src:mediaSrc(src),alt:(p.photoDetails||[]).find(photo=>photo.src.split('?')[0]===src.split('?')[0])?.alt||p.name})),...fallback.filter(photo=>!ordered.some(src=>src.split('?')[0]===photo.src.split('?')[0]))];
+export function colorGallery(p, color, preferredImage) {
+  const index = p.options.findIndex(colorOption);
+
+  const matching = index >= 0 && color
+    ? p.variants.filter(
+        v => colorKey(v.values[index]) === colorKey(color)
+      )
+    : [];
+
+  const selectedImage =
+    preferredImage ||
+    matching.find(v => v.image)?.image;
+
+  const photos = labeledPhotos(
+    p.photoDetails || [],
+    color,
+    selectedImage
+  );
+
+  const getView = photo => {
+    const explicit = String(photo.view || '').toLowerCase();
+
+    if (explicit === 'front') return 'Front';
+    if (explicit === 'back') return 'Back';
+    if (explicit === 'detail') return 'Detail';
+
+    const alt = String(photo.alt || '');
+
+    if (/\bfront\b/i.test(alt)) return 'Front';
+    if (/\bback\b/i.test(alt)) return 'Back';
+    if (/\bdetail\b/i.test(alt)) return 'Detail';
+
+    return '';
+  };
+
+  const normalize = (photo, i) => ({
+    src: mediaSrc(photo.src),
+    alt: photo.alt || p.name,
+    view: getView(photo) || (i === 0 ? 'Front' : 'Photo')
+  });
+
+  const sortPhotos = items => {
+    const order = {
+      Front: 0,
+      Back: 1,
+      Detail: 2,
+      Photo: 3
+    };
+
+    return items.sort(
+      (a, b) => order[a.view] - order[b.view]
+    );
+  };
+
+  const uniquePhotos = items => {
+    const seen = new Set();
+
+    return items.filter(photo => {
+      if (!photo.src) return false;
+
+      const key = photo.src.split('?')[0];
+
+      if (seen.has(key)) return false;
+
+      seen.add(key);
+
+      return true;
+    });
+  };
+
+  if (photos.length) {
+    return sortPhotos(
+      uniquePhotos(photos.map(normalize))
+    );
   }
-  return fallback;
+
+  const mapped = [
+    ...new Set(
+      [selectedImage, ...matching.map(v => v.image)]
+        .filter(Boolean)
+    )
+  ];
+
+  const findPhoto = src =>
+    (p.photoDetails || []).find(
+      photo =>
+        photo.src.split('?')[0] === src.split('?')[0]
+    );
+
+  if (mapped.length) {
+    return sortPhotos(
+      uniquePhotos(
+        mapped.map((src, i) =>
+          normalize(
+            {
+              src,
+              alt: findPhoto(src)?.alt || p.name,
+              view: findPhoto(src)?.view
+            },
+            i
+          )
+        )
+      )
+    );
+  }
+
+  const fallback = gallery(p).map((src, i) => ({
+    src,
+    alt: findPhoto(src)?.alt || p.name,
+    view:
+      getView(findPhoto(src) || {}) ||
+      (i === 0 ? 'Front' : 'Photo')
+  }));
+
+  return sortPhotos(uniquePhotos(fallback));
 }
-export function galleryMarkup(photos){
-  return photos.map(({src,alt},i)=>`<a class="photo product-detail-image" href="${esc(src)}" target="_blank" rel="noopener" aria-label="Open full-size product image ${i+1}"><img src="${esc(src)}" alt="${esc(alt)}"${i===0?' fetchpriority="high"':' decoding="async"'}></a>`).join('');
+
+export function galleryMarkup(photos) {
+  return photos.map(({src, alt, view}, i) => `
+    <a
+      class="photo product-detail-image${i === 0 ? ' is-active' : ''}"
+      href="${esc(src)}"
+      target="_blank"
+      rel="noopener"
+      data-gallery-slide="${i}"
+      data-photo-view="${esc(view || 'Photo')}"
+      aria-label="Enlarge ${esc(view || 'product')} image"
+    >
+      <img
+        src="${esc(src)}"
+        alt="${esc(alt)}"
+        ${i === 0
+          ? 'fetchpriority="high"'
+          : 'loading="lazy" decoding="async"'
+        }
+      >
+
+      <span class="product-photo-view">
+        ${esc(view || 'Photo')}
+      </span>
+
+      <span class="product-photo-zoom" aria-hidden="true">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="10.5" cy="10.5" r="6.5"/>
+          <path d="m16 16 5 5"/>
+          <path d="M7.5 10.5h6M10.5 7.5v6"/>
+        </svg>
+      </span>
+    </a>
+  `).join('');
 }
-export function galleryThumbs(photos){
-  return photos.map(({src},i)=>`<button type="button" data-image="${esc(src)}" aria-label="View image ${i+1}" aria-pressed="${i===0}"></button>`).join('');
+
+export function galleryThumbs(photos) {
+  const totals = {};
+  const counts = {};
+
+  photos.forEach(photo => {
+    const view = photo.view || 'Photo';
+    totals[view] = (totals[view] || 0) + 1;
+  });
+
+  return photos.map(({src, alt, view}, i) => {
+    const name = view || 'Photo';
+
+    counts[name] = (counts[name] || 0) + 1;
+
+    const label = totals[name] > 1
+      ? name + ' ' + counts[name]
+      : name;
+
+    return `
+      <button
+        type="button"
+        class="product-gallery-thumbnail${i === 0 ? ' is-active' : ''}"
+        data-image="${esc(src)}"
+        data-gallery-index="${i}"
+        data-photo-view="${esc(name)}"
+        aria-label="View ${esc(label)}"
+        aria-pressed="${i === 0}"
+      >
+        <span class="product-thumbnail-image">
+          <img
+            src="${esc(src)}"
+            alt="${esc(alt || label)}"
+            loading="lazy"
+            decoding="async"
+          >
+        </span>
+
+        <span class="product-thumbnail-label">
+          ${esc(label)}
+        </span>
+      </button>
+    `;
+  }).join('');
 }
+
 export function card(p) {
   const ci = p.options.findIndex(colorOption);
 
@@ -766,132 +951,350 @@ export function product(p) {
   );
 
   const related = catalog.filter(
-    q => q.handle !== p.handle &&
-    q.cat === p.cat
+    q =>
+      q.handle !== p.handle &&
+      q.cat === p.cat
   );
 
   const recommendations = related.length
     ? related
     : catalog.filter(
-        q => q.handle !== p.handle &&
-        featuredHandles.has(q.handle)
+        q =>
+          q.handle !== p.handle &&
+          featuredHandles.has(q.handle)
       );
 
-  return `<section
-    class="section product-detail${soldOut
-      ? ' is-sold-out'
-      : ''
-    }"
-    data-product-sold-out="${soldOut}"
-  >
+  const description = (p.description || [])
+    .filter(Boolean);
 
-    <div class="product-detail-layout">
+  return `
+    <section
+      class="section product-detail product-detail-v2${soldOut ? ' is-sold-out' : ''}"
+      data-product-sold-out="${soldOut}"
+    >
 
-      <div class="product-info">
-
-        <div class="product-title">
-
-          <h1>${esc(p.name)}</h1>
-
-          <p>${price(p)}</p>
-
-        </div>
-
-        <div class="product-details">
-
-          <details class="product-description">
-
-            <summary>Product details</summary>
-
-            ${p.description.map(
-              line => `<p>${esc(line)}</p>`
-            ).join('')}
-
-          </details>
-
-        </div>
-
-      </div>
-
-      <div
-        class="product-gallery"
-        data-gallery
-        data-gallery-color="${esc(initialColor)}"
+      <nav
+        class="product-breadcrumb"
+        aria-label="Breadcrumb"
       >
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href="/shop">Shop</a>
+        <span aria-hidden="true">/</span>
+        <a href="${esc(link(p.cat))}">
+          ${esc(p.cat)}
+        </a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">
+          ${esc(p.name)}
+        </span>
+      </nav>
 
-        <div class="gallery-images">
-
-          ${galleryMarkup(photos)}
-
-        </div>
-
-        <p class="gallery-counter"
-          ${photos.length <= 1 ? 'hidden' : ''}
-        >
-
-          <span data-gallery-count>
-            1 / ${photos.length}
-          </span>
-
-          · Swipe for more photos
-
-        </p>
+      <div class="product-detail-layout">
 
         <div
-          class="gallery-thumbs"
-          aria-label="Product photographs"
+          class="product-gallery"
+          data-gallery
+          data-gallery-color="${esc(initialColor)}"
         >
 
-          ${galleryThumbs(photos)}
+          <div class="product-gallery-stage">
+
+            <div class="gallery-images">
+              ${galleryMarkup(photos)}
+            </div>
+
+            <button
+              type="button"
+              class="product-gallery-arrow gallery-previous"
+              data-gallery-prev
+              aria-label="Previous product image"
+              ${photos.length <= 1 ? 'hidden' : ''}
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="m15 5-7 7 7 7"/>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="product-gallery-arrow gallery-next"
+              data-gallery-next
+              aria-label="Next product image"
+              ${photos.length <= 1 ? 'hidden' : ''}
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="m9 5 7 7-7 7"/>
+              </svg>
+            </button>
+
+            <p
+              class="gallery-counter"
+              ${photos.length <= 1 ? 'hidden' : ''}
+            >
+              <span data-gallery-count>
+                1 / ${photos.length}
+              </span>
+            </p>
+
+          </div>
+
+          <div
+            class="gallery-thumbs"
+            aria-label="Product photographs"
+          >
+            ${galleryThumbs(photos)}
+          </div>
+
+          <div class="product-gallery-caption">
+            <span data-gallery-view>
+              ${esc(photos[0]?.view || 'Product view')}
+            </span>
+
+            <span>Tap image to enlarge</span>
+          </div>
+
+        </div>
+
+        <div class="product-info">
+
+          <div class="product-title">
+
+            <p class="product-brand">
+              New Bedford Ship Supply
+            </p>
+
+            <h1>${esc(p.name)}</h1>
+
+            <p
+              class="product-display-price"
+              data-product-display-price
+            >
+              ${price(p)}
+            </p>
+
+            ${soldOut
+              ? '<span class="product-sold-out-label">Sold out</span>'
+              : ''
+            }
+
+          </div>
+
+        </div>
+
+        <div class="product-order">
+
+          <div class="product-purchase-section">
+
+            ${purchaseControls(p, first, false)}
+
+          </div>
+
+          <div class="product-service-info">
+
+            <div class="product-service-item">
+
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                aria-hidden="true"
+              >
+                <path d="M2 5h13v12H2z"/>
+                <path d="M15 9h4l3 4v4h-7"/>
+                <circle cx="6" cy="18" r="2"/>
+                <circle cx="18" cy="18" r="2"/>
+              </svg>
+
+              <span>Free shipping on all orders</span>
+
+            </div>
+
+            <a
+              class="product-service-item"
+              href="/policies/refund-policy"
+            >
+
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                aria-hidden="true"
+              >
+                <path d="M3 10h12a6 6 0 0 1 0 12"/>
+                <path d="m8 5-5 5 5 5"/>
+              </svg>
+
+              <span>30-day return policy</span>
+
+            </a>
+
+          </div>
+
+          <div class="product-details">
+
+            ${description.length
+              ? `
+                <details
+                  class="product-description product-accordion"
+                  open
+                >
+                  <summary>
+                    Product details
+                    <span
+                      class="product-accordion-icon"
+                      aria-hidden="true"
+                    ></span>
+                  </summary>
+
+                  <div class="product-accordion-content">
+                    ${description.map(
+                      line => `<p>${esc(line)}</p>`
+                    ).join('')}
+                  </div>
+                </details>
+              `
+              : ''
+            }
+
+            <details class="product-accordion">
+
+              <summary>
+                Shipping &amp; returns
+                <span
+                  class="product-accordion-icon"
+                  aria-hidden="true"
+                ></span>
+              </summary>
+
+              <div class="product-accordion-content">
+
+                <p>Free shipping on all orders.</p>
+
+                <p>
+                  For return eligibility and instructions,
+                  please review our
+                  <a href="/policies/refund-policy">
+                    return policy
+                  </a>.
+                </p>
+
+              </div>
+
+            </details>
+
+            <details class="product-accordion">
+
+              <summary>
+                Need assistance?
+                <span
+                  class="product-accordion-icon"
+                  aria-hidden="true"
+                ></span>
+              </summary>
+
+              <div class="product-accordion-content">
+
+                <p>
+                  Have a question about this product,
+                  sizing or availability?
+                  Our team is here to help.
+                </p>
+
+                <p>
+                  <a href="tel:+15089942961">
+                    (508) 994-2961
+                  </a>
+                </p>
+
+                <p>
+                  <a href="mailto:help@nbshipsupply.com">
+                    help@nbshipsupply.com
+                  </a>
+                </p>
+
+              </div>
+
+            </details>
+
+          </div>
+
+          <div class="product-heritage-note">
+
+            <span class="product-heritage-year">
+              EST. 1939
+            </span>
+
+            <span>
+              New Bedford, Massachusetts
+            </span>
+
+          </div>
+
+          ${!soldOut
+            ? `
+              <div class="mobile-purchase" hidden>
+
+                <div class="mobile-purchase-info">
+
+                  <span class="mobile-purchase-name">
+                    ${esc(p.name)}
+                  </span>
+
+                  <span data-mobile-product-price>
+                    ${price(p)}
+                  </span>
+
+                </div>
+
+                <button
+                  type="button"
+                  class="button"
+                  data-mobile-purchase
+                >
+                  ${sizeIndex(p) >= 0
+                    ? 'Choose a size'
+                    : 'Add to bag'
+                  }
+                </button>
+
+              </div>
+            `
+            : ''
+          }
 
         </div>
 
       </div>
 
-      <div class="product-order">
+    </section>
 
-        ${purchaseControls(p, first, false)}
-
-        <p class="purchase-delivery">
-          Free shipping on all orders ·
-          <a href="/policies/refund-policy">
-            30-day return policy
-          </a>
-        </p>
-
-        ${!soldOut
-          ? `<div class="mobile-purchase" hidden>
-
-              <span>${price(p)}</span>
-
-              <button
-                type="button"
-                class="button"
-                data-mobile-purchase
-              >
-
-                ${sizeIndex(p) >= 0
-                  ? 'Choose a size'
-                  : 'Add to bag'
-                }
-
-              </button>
-
-            </div>`
-          : ''
-        }
-
-      </div>
-
-    </div>
-
-  </section>
-
-  ${merchandise(
-    'Related gear',
-    recommendations.slice(0, 4),
-    link(p.cat)
-  )}`;
+    ${merchandise(
+      'Related gear',
+      recommendations.slice(0, 4),
+      link(p.cat)
+    )}
+  `;
 }
 
 export function contact() {
