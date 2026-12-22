@@ -3,6 +3,7 @@ import {
   colorKey,
   chosenColor,
   labeledPhotos,
+  parsePhotoLabel,
   disabledColors,
   isColorEnabled,
   variantInStock
@@ -323,11 +324,24 @@ export async function syncCatalog(config) {
 
       while (true) {
         photoDetails.push(
-          ...imagePage.nodes.map(image => ({
-            src: image.url,
-            alt: image.altText || ''
-          }))
+          ...imagePage.nodes
+            .filter(image => image?.url)
+            .map(image => {
+
+              const alt = image.altText || '';
+
+              const label = parsePhotoLabel(alt);
+
+              return {
+                src: image.url,
+                alt,
+                color: label.color,
+                view: label.view
+              };
+
+            })
         );
+
 
         if (!imagePage.pageInfo?.hasNextPage) break;
 
@@ -436,9 +450,14 @@ export async function syncCatalog(config) {
           variant => variant.price !== price
         ),
 
-        description: [
-          product.description.trim()
-        ],
+        description: String(
+          product.description || ''
+        )
+          .replace(/\r\n/g, '\n')
+          .split(/\n+/)
+          .map(line => line.trim())
+          .filter(Boolean),
+
 
         sourceImage: cover,
 
