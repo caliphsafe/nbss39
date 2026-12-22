@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {configured,validCredentials,sessionCookie,clearCookie,authenticated} from '../server/admin-auth.js';
+import {configurationIssues,validCredentials,sessionCookie,clearCookie,authenticated} from '../server/admin-auth.js';
 import {gql,mutation,publications,publicationId,adminConfigured,domain} from '../server/shopify-admin.js';
 
 const types=['Tops','Outerwear','Headwear','Bottoms','Shop Goods','Youth'];
@@ -171,7 +171,8 @@ export default async function handler(req,res){
   if(!checkOrigin(req))return res.status(403).json({error:'Invalid request origin.'});
   const body=typeof req.body==='object'&&req.body?req.body:{},action=body.action;
   if(action==='login'){
-    if(!configured())return res.status(503).json({error:'Staff sign-in is not configured yet. Set the staff password and session secret in Vercel.'});
+    const issues=configurationIssues();
+    if(issues.length)return res.status(503).json({error:issues.join(' ')+' Update the Production variables in Vercel and redeploy.'});
     const key=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'unknown').split(',')[0];
     const now=Date.now();for(const [k,v] of attempts)if(v.until<now)attempts.delete(k);
     const record=attempts.get(key)||{count:0,until:now+15*60000};

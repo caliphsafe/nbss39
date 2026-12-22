@@ -24,6 +24,27 @@ async function call(action,data={},headers={},method='POST'){
   await handler({method,headers:{host:'nbss39.vercel.app',origin:'https://nbss39.vercel.app',cookie,...headers},body:{action,...data}},res);
   return result;
 }
+test('configuration errors identify the relevant variable without revealing secrets',async()=>{
+  const saved=process.env.ADMIN_PASSWORD, secret=process.env.ADMIN_SESSION_SECRET;
+  try {
+    process.env.ADMIN_PASSWORD='short';
+    let r=await call('login');
+    assert.equal(r.code,503);
+    assert.match(r.body.error,/ADMIN_PASSWORD must contain at least 8 characters/);
+    assert.doesNotMatch(r.body.error,/password is short/i);
+    process.env.ADMIN_PASSWORD='test-8ch';
+    assert.equal((await call('login',{username:'nbss',password:'test-8ch'})).code,200);
+    process.env.ADMIN_PASSWORD=saved;
+    process.env.ADMIN_SESSION_SECRET='short';
+    r=await call('login');
+    assert.equal(r.code,503);
+    assert.match(r.body.error,/ADMIN_SESSION_SECRET must contain at least 32 characters/);
+    process.env.ADMIN_SESSION_SECRET=saved;
+    r=await call('login');
+    assert.equal(r.code,503);
+    assert.match(r.body.error,/must be different/);
+  } finally {process.env.ADMIN_PASSWORD=saved;process.env.ADMIN_SESSION_SECRET=secret}
+});
 test('anonymous and cross-origin requests are rejected',async()=>{
   assert.equal((await call('products')).code,401);
   assert.equal((await call('login',{username:'nbss',password:process.env.ADMIN_PASSWORD},{origin:'https://not-nbss.example'})).code,403);

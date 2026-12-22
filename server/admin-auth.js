@@ -4,8 +4,20 @@ const lifetime = 8 * 60 * 60;
 const digest = v => createHash('sha256').update(String(v)).digest();
 const equal = (a,b) => timingSafeEqual(digest(a),digest(b));
 const user = () => process.env.ADMIN_USERNAME || 'nbss';
+// Explain configuration errors without ever returning secret values or their lengths.
+export function configurationIssues() {
+  const issues = [];
+  const password = process.env.ADMIN_PASSWORD;
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (!password) issues.push('ADMIN_PASSWORD is missing.');
+  else if (password.trim().length < 8) issues.push('ADMIN_PASSWORD must contain at least 8 characters.');
+  if (!secret) issues.push('ADMIN_SESSION_SECRET is missing.');
+  else if (secret.trim().length < 32) issues.push('ADMIN_SESSION_SECRET must contain at least 32 characters.');
+  if (secret && password && secret === password) issues.push('ADMIN_SESSION_SECRET must be different from ADMIN_PASSWORD.');
+  return issues;
+}
 export function configured() {
-  return (process.env.ADMIN_PASSWORD || '').length >= 16 && (process.env.ADMIN_SESSION_SECRET || '').length >= 32;
+  return configurationIssues().length === 0;
 }
 function sign(payload) {
   if (!configured()) return '';

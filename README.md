@@ -19,7 +19,7 @@ In Vercel's nbss39 project, set these server-only Production variables:
 
 - `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET`: Dev Dashboard app credentials. Tokens are obtained server-side using Shopify's client credentials grant.
 - `ADMIN_USERNAME`: defaults to nbss.
-- `ADMIN_PASSWORD`: unique staff password, at least 16 characters.
+- `ADMIN_PASSWORD`: unique staff password, at least 8 characters (16 or more recommended).
 - `ADMIN_SESSION_SECRET`: separate random value of at least 32 characters.
 - `NBSS_DEPLOY_HOOK_URL`: create a Vercel Deploy Hook for main under Settings → Git and enter its URL as a secret.
 - `SHOPIFY_HEADLESS_PUBLICATION_ID`: optional explicit Publication GID. Otherwise choose the correct Headless channel in Settings if it cannot be detected uniquely.
