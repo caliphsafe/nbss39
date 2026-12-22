@@ -118,19 +118,91 @@ export function galleryThumbs(photos){
   return photos.map(({src},i)=>`<button type="button" data-image="${esc(src)}" aria-label="View image ${i+1}" aria-pressed="${i===0}"></button>`).join('');
 }
 export function card(p) {
-  const secondary = p.defaultColor ? colorGallery(p,p.defaultColor)[1]?.src : gallery(p)[1];
-  const ci=p.options.findIndex(colorOption);
-  const colors = ci>=0 ? new Set(p.variants.map(v=>v.values[ci])).size : 0;
-  return `<article class="product-card">
+  const ci = p.options.findIndex(colorOption);
+
+  const availableVariants = p.variants.filter(
+    variant => variant.available
+  );
+
+  const soldOut = availableVariants.length === 0;
+
+  const visibleColors = ci >= 0
+    ? [
+        ...new Set(
+          availableVariants
+            .map(variant => variant.values[ci])
+            .filter(Boolean)
+        )
+      ]
+    : [];
+
+  const colors = visibleColors.length;
+
+  const secondary = p.defaultColor
+    ? colorGallery(p, p.defaultColor)[1]?.src
+    : gallery(p)[1];
+
+  const note = soldOut
+    ? 'Sold out'
+    : colors > 1
+      ? colors + ' colors'
+      : '';
+
+  return `<article class="product-card${soldOut ? ' is-sold-out' : ''}">
     <div class="card-media">
-      <a class="photo product-image" href="${productPath(p)}" aria-label="${esc(p.name)}">
-        <img src="${p.image}" alt="${esc(p.name)}" loading="lazy">
-        ${secondary ? `<img class="secondary-photo" src="${esc(secondary)}" alt="" loading="lazy">` : ''}
+
+      <a
+        class="photo product-image"
+        href="${productPath(p)}"
+        aria-label="${esc(p.name)}"
+      >
+        <img
+          src="${esc(p.image)}"
+          alt="${esc(p.name)}"
+          loading="lazy"
+        >
+
+        ${secondary
+          ? `<img
+              class="secondary-photo"
+              src="${esc(secondary)}"
+              alt=""
+              loading="lazy"
+            >`
+          : ''
+        }
       </a>
-      <button class="quick-trigger icon-button" type="button" data-quick="${p.handle}" aria-label="Choose options for ${esc(p.name)}"${p.variants.some(v => v.available) ? '' : ' disabled'}>${p.variants.some(v => v.available) ? 'Choose options' : 'Sold out'}</button>
+
+      <button
+        class="quick-trigger icon-button"
+        type="button"
+        data-quick="${esc(p.handle)}"
+        aria-label="${soldOut
+          ? 'Sold out'
+          : 'Choose options for ' + esc(p.name)
+        }"
+        ${soldOut ? 'disabled' : ''}
+      >
+        ${soldOut ? 'Sold out' : 'Choose options'}
+      </button>
+
     </div>
-    <a class="product-label" href="${productPath(p)}"><h3>${esc(p.name)}</h3><span>${price(p)}</span></a>
-    ${colors > 1 || !p.variants.some(v => v.available) ? `<p class="product-note">${colors > 1 ? colors + ' colors' : 'Sold out'}</p>` : ''}
+
+    <a
+      class="product-label"
+      href="${productPath(p)}"
+    >
+      <h3>${esc(p.name)}</h3>
+      <span>${price(p)}</span>
+    </a>
+
+    ${note
+      ? `<p class="product-note${soldOut ? ' sold-out-note' : ''}">
+          ${note}
+        </p>`
+      : ''
+    }
+
   </article>`;
 }
 
@@ -392,61 +464,434 @@ export function supplies() {
 }
 
 export function purchaseControls(p, first, showPrice = true) {
-  return `<form class="purchase-form" data-purchase="${p.handle}">
-    <p class="variant-price"${!showPrice && first.price === p.price ? ' hidden' : ''}>${currency.format(first.price)}</p>
+  const availableVariants = p.variants.filter(
+    variant => variant.available
+  );
+
+  const soldOut = availableVariants.length === 0;
+
+  const ci = p.options.findIndex(colorOption);
+
+  const si = sizeIndex(p);
+
+  const selectedColor = ci >= 0
+    ? first.values[ci]
+    : '';
+
+  const visibleColors = ci >= 0
+    ? [
+        ...new Set(
+          availableVariants
+            .map(variant => variant.values[ci])
+            .filter(Boolean)
+        )
+      ]
+    : [];
+
+  if (soldOut) {
+    return `<form
+      class="purchase-form is-sold-out"
+      data-purchase="${esc(p.handle)}"
+      data-sold-out="true"
+    >
+
+      <p class="variant-price"
+        ${!showPrice && first.price === p.price
+          ? 'hidden'
+          : ''
+        }
+      >
+        ${currency.format(first.price)}
+      </p>
+
+      <div class="product-stock-message">
+        <p class="stock-status sold-out">
+          Sold out
+        </p>
+        <p>This product is currently unavailable.</p>
+      </div>
+
+      <button
+        class="button purchase-button"
+        type="submit"
+        disabled
+      >
+        Sold out
+      </button>
+
+      <p class="purchase-status" role="status"></p>
+
+    </form>`;
+  }
+
+  return `<form
+    class="purchase-form"
+    data-purchase="${esc(p.handle)}"
+    data-sold-out="false"
+  >
+
+    <p class="variant-price"
+      ${!showPrice && first.price === p.price
+        ? 'hidden'
+        : ''
+      }
+    >
+      ${currency.format(first.price)}
+    </p>
+
     <div class="product-options">
+
       ${p.options.map((name, i) => {
-        const values = [...new Set(p.variants.map(v => v.values[i]))];
-        if (i === sizeIndex(p)) {
-          return `<fieldset class="size-picker"><legend>Size</legend><div class="size-choices">${values.map(value => {
-            const available = p.variants.some(v => v.available && v.values[i] === value &&
-              v.values.every((option, n) => n === i || option === first.values[n]));
-            return `<label><input type="radio" name="size-option" data-option="${i}" value="${esc(value)}" required${available ? '' : ' disabled'}><span>${esc(value)}</span></label>`;
-          }).join('')}</div><details class="size-fit"><summary>Size &amp; Fit</summary>
-            <p>Check Product details for garment-specific fit notes. If you’re between sizes, <a href="/contact">ask us about fit</a> before ordering.</p>
-          </details></fieldset>`;
+
+        const values = [
+          ...new Set(
+            p.variants
+              .map(variant => variant.values[i])
+              .filter(Boolean)
+          )
+        ];
+
+        if (i === si) {
+
+          return `<fieldset class="size-picker">
+
+            <legend>Size</legend>
+
+            <div class="size-choices">
+
+              ${values.map(value => {
+
+                const available =
+                  availableVariants.some(variant =>
+                    variant.values[i] === value &&
+                    variant.values.every(
+                      (option, n) =>
+                        n === i ||
+                        option === first.values[n]
+                    )
+                  );
+
+                return `<label
+                  class="size-choice${available
+                    ? ''
+                    : ' is-unavailable'
+                  }"
+                  data-size-choice="${esc(value)}"
+                >
+
+                  <input
+                    type="radio"
+                    name="size-option"
+                    data-option="${i}"
+                    value="${esc(value)}"
+                    aria-label="${esc(value)}${available
+                      ? ''
+                      : ' - Sold out'
+                    }"
+                    required
+                    ${available ? '' : 'disabled'}
+                  >
+
+                  <span>${esc(value)}</span>
+
+                </label>`;
+
+              }).join('')}
+
+            </div>
+
+            <p class="size-availability-note">
+              Unavailable sizes are crossed out.
+            </p>
+
+            <details class="size-fit">
+
+              <summary>Size &amp; Fit</summary>
+
+              <p>
+                Check Product details for garment-specific
+                fit notes. If you’re between sizes,
+                <a href="/contact">ask us about fit</a>
+                before ordering.
+              </p>
+
+            </details>
+
+          </fieldset>`;
         }
-        if(colorOption(name)){
-          return `<fieldset class="size-picker"><legend>Color</legend><div class="size-choices color-choices">${values.map(value=>`<label><input type="radio" name="color-option" data-option="${i}" value="${esc(value)}" required${value===first.values[i]?' checked':''}><span>${esc(value)}</span></label>`).join('')}</div></fieldset>`;
+
+        if (colorOption(name)) {
+
+          if (!visibleColors.length) {
+            return '';
+          }
+
+          return `<fieldset class="size-picker color-picker">
+
+            <legend>
+              Color
+              <span
+                class="selected-color-name"
+                data-selected-color
+              >
+                ${esc(selectedColor)}
+              </span>
+            </legend>
+
+            <div class="size-choices color-choices">
+
+              ${visibleColors.map(value => {
+
+                const checked =
+                  colorKey(value) ===
+                  colorKey(selectedColor);
+
+                return `<label class="color-choice">
+
+                  <input
+                    type="radio"
+                    name="color-option"
+                    data-option="${i}"
+                    value="${esc(value)}"
+                    required
+                    ${checked ? 'checked' : ''}
+                  >
+
+                  <span>${esc(value)}</span>
+
+                </label>`;
+
+              }).join('')}
+
+            </div>
+
+          </fieldset>`;
         }
-        return `<label>${esc(name === 'Sleeve length type' ? 'Length' : name)}
-          <select data-option="${i}">${values.map(value =>
-            `<option value="${esc(value)}"${value === first.values[i] ? ' selected' : ''}>${esc(value)}</option>`).join('')}</select>
+
+        return `<label>
+
+          ${esc(
+            name === 'Sleeve length type'
+              ? 'Length'
+              : name
+          )}
+
+          <select data-option="${i}">
+
+            ${values.map(value => {
+
+              const available =
+                availableVariants.some(
+                  variant =>
+                    variant.values[i] === value
+                );
+
+              return `<option
+                value="${esc(value)}"
+                ${value === first.values[i]
+                  ? 'selected'
+                  : ''
+                }
+                ${available ? '' : 'disabled'}
+              >
+                ${esc(value)}
+              </option>`;
+
+            }).join('')}
+
+          </select>
+
         </label>`;
+
       }).join('')}
-      <label>Quantity<input name="quantity" type="number" min="1" max="99" value="1" required></label>
+
+      <label>
+        Quantity
+
+        <input
+          name="quantity"
+          type="number"
+          min="1"
+          max="${si < 0 && first.quantityAvailable != null
+            ? Math.max(
+                1,
+                Math.min(99, first.quantityAvailable)
+              )
+            : 99
+          }"
+          value="1"
+          required
+        >
+
+      </label>
+
     </div>
-    <button class="button purchase-button" type="submit"${first.available ? '' : ' disabled'}>${!first.available ? 'Sold out' : sizeIndex(p) >= 0 ? 'Choose a size' : 'Add to bag'}</button>
+
+    <button
+      class="button purchase-button"
+      type="submit"
+      ${first.available ? '' : 'disabled'}
+    >
+      ${!first.available
+        ? 'Sold out'
+        : si >= 0
+          ? 'Choose a size'
+          : 'Add to bag'
+      }
+    </button>
+
     <p class="purchase-status" role="status"></p>
+
   </form>`;
 }
 
 export function product(p) {
-  const first=defaultVariant(p);
-  const initialColor=first.values[p.options.findIndex(colorOption)]||'';
-  const photos=colorGallery(p,initialColor,first.image);
-  const related = catalog.filter(q => q.handle !== p.handle && q.cat === p.cat);
-  const recommendations = related.length ? related : catalog.filter(q => q.handle !== p.handle && featuredHandles.has(q.handle));
-  return `<section class="section product-detail">
+  const first = defaultVariant(p);
+
+  const soldOut = !p.variants.some(
+    variant => variant.available
+  );
+
+  const ci = p.options.findIndex(colorOption);
+
+  const initialColor =
+    !soldOut && ci >= 0
+      ? first.values[ci] || ''
+      : '';
+
+  const photos = colorGallery(
+    p,
+    initialColor,
+    first.image
+  );
+
+  const related = catalog.filter(
+    q => q.handle !== p.handle &&
+    q.cat === p.cat
+  );
+
+  const recommendations = related.length
+    ? related
+    : catalog.filter(
+        q => q.handle !== p.handle &&
+        featuredHandles.has(q.handle)
+      );
+
+  return `<section
+    class="section product-detail${soldOut
+      ? ' is-sold-out'
+      : ''
+    }"
+    data-product-sold-out="${soldOut}"
+  >
+
     <div class="product-detail-layout">
+
       <div class="product-info">
-        <div class="product-title"><h1>${esc(p.name)}</h1><p>${price(p)}</p></div><div class="product-details">
-        <details class="product-description"><summary>Product details</summary>${p.description.map(line => `<p>${esc(line)}</p>`).join('')}</details>
+
+        <div class="product-title">
+
+          <h1>${esc(p.name)}</h1>
+
+          <p>${price(p)}</p>
+
         </div>
+
+        <div class="product-details">
+
+          <details class="product-description">
+
+            <summary>Product details</summary>
+
+            ${p.description.map(
+              line => `<p>${esc(line)}</p>`
+            ).join('')}
+
+          </details>
+
+        </div>
+
       </div>
-      <div class="product-gallery" data-gallery data-gallery-color="${esc(initialColor)}">
-        <div class="gallery-images">${galleryMarkup(photos)}</div>
-        <p class="gallery-counter"${photos.length<=1?' hidden':''}><span data-gallery-count>1 / ${photos.length}</span> · Swipe for more photos</p>
-        <div class="gallery-thumbs" aria-label="Product photographs">${galleryThumbs(photos)}</div>
+
+      <div
+        class="product-gallery"
+        data-gallery
+        data-gallery-color="${esc(initialColor)}"
+      >
+
+        <div class="gallery-images">
+
+          ${galleryMarkup(photos)}
+
+        </div>
+
+        <p class="gallery-counter"
+          ${photos.length <= 1 ? 'hidden' : ''}
+        >
+
+          <span data-gallery-count>
+            1 / ${photos.length}
+          </span>
+
+          · Swipe for more photos
+
+        </p>
+
+        <div
+          class="gallery-thumbs"
+          aria-label="Product photographs"
+        >
+
+          ${galleryThumbs(photos)}
+
+        </div>
+
       </div>
+
       <div class="product-order">
-        ${purchaseControls(p,first,false)}
-        <p class="purchase-delivery">Free shipping on all orders · <a href="/policies/refund-policy">30-day return policy</a></p>
-        ${first.available ? `<div class="mobile-purchase" hidden><span>${price(p)}</span><button type="button" class="button" data-mobile-purchase>${sizeIndex(p) >= 0 ? 'Choose a size' : 'Add to bag'}</button></div>` : ''}
+
+        ${purchaseControls(p, first, false)}
+
+        <p class="purchase-delivery">
+          Free shipping on all orders ·
+          <a href="/policies/refund-policy">
+            30-day return policy
+          </a>
+        </p>
+
+        ${!soldOut
+          ? `<div class="mobile-purchase" hidden>
+
+              <span>${price(p)}</span>
+
+              <button
+                type="button"
+                class="button"
+                data-mobile-purchase
+              >
+
+                ${sizeIndex(p) >= 0
+                  ? 'Choose a size'
+                  : 'Add to bag'
+                }
+
+              </button>
+
+            </div>`
+          : ''
+        }
+
       </div>
+
     </div>
+
   </section>
-  ${merchandise('Related gear', recommendations.slice(0, 4), link(p.cat))}`;
+
+  ${merchandise(
+    'Related gear',
+    recommendations.slice(0, 4),
+    link(p.cat)
+  )}`;
 }
 
 export function contact() {
