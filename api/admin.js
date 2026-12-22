@@ -15,7 +15,7 @@ const productFields='id title handle status productType vendor descriptionHtml t
 const variantFields='id title price compareAtPrice sku inventoryQuantity selectedOptions{name value} inventoryItem{id tracked}';
 const mediaFields='id alt status mediaContentType preview{image{url}}';
 const attempts=new Map();
-const catalogWrites=new Set(['save','variants','addVariant','setInventory','attach','labels','detach','cover','publication']);
+const catalogWrites=new Set(['save','variants','addVariant','addOptions','activateInventory','setInventory','attach','labels','detach','cover','publication']);
 const mediaWrites=new Set(['attach','labels','detach','cover']);
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function photoProduct(productId,timeout=20000){
@@ -24,15 +24,15 @@ async function photoProduct(productId,timeout=20000){
   return product;
 }
 const productImages=async (productId,timeout)=>(await photoProduct(productId,timeout)).media.nodes;
-function validColor(product,value){
+function validColor(product,value,allowNew=false){
   const color=str(value||'',60);
   if(!color)return '';
   const actual=product.options.find(o=>colorOption(o.name))?.optionValues.find(v=>colorKey(v.name)===colorKey(color))?.name;
-  if(!actual)throw new Error('Choose an existing Shopify product color.');
-  return actual;
+  if(!actual&&!allowNew)throw new Error('Choose an existing Shopify product color.');
+  return actual||color;
 }
 function makePhotoLabel(product,color,view){
-  const selected=validColor(product,color);
+  const selected=validColor(product,color,true);
   if(view&&!views.includes(view))throw new Error('Choose Front, Back or Detail.');
   if(selected&&!view)throw new Error('Choose a view for the selected color.');
   return photoLabel(product.title,selected,view);
@@ -132,6 +132,21 @@ function media(b) {
     return {originalSource:url.href,mediaContentType:'IMAGE',alt:str(x.alt||'',512)};
   });
 }
+function optionValues(values,options){
+  return list(values).map(value=>{
+    const optionName=str(value.optionName,60);
+    const option=options.find(option=>option.name===optionName);
+    const name=str(value.name,60);
+    if(!option||!name)throw new Error('Enter a value for each product option.');
+    const existing=option.optionValues.find(value=>colorKey(value.name)===colorKey(name));
+    return {optionName,name:existing?.name||name};
+  });
+}
+async function productOptions(productId){
+  const {product}=await gql('query VariantOptions($id:ID!){product(id:$id){options{name optionValues{name}}}}',{id:productId});
+  if(!product)throw new Error('Product not found.');
+  return product.options;
+}
 const actions={
   async settings(){return {domain:domain(),publications:await publications(),configuredPublication:process.env.SHOPIFY_HEADLESS_PUBLICATION_ID||null,deployReady:!!process.env.NBSS_DEPLOY_HOOK_URL}},
   async products(b){
@@ -181,16 +196,42 @@ const actions={
   },
   async variants(b){
     const productId=id(b.id,'Product');
-    const variants=list(b.variants).map(v=>({id:id(v.id,'ProductVariant'),price:money(v.price),compareAtPrice:v.compareAtPrice===''||v.compareAtPrice==null?null:money(v.compareAtPrice),inventoryItem:{sku:str(v.sku||'')}}));
-    if(!variants.length||variants.length>100)throw new Error('Select 1 to 100 changed variants.');
-    return mutation('mutation Prices($productId:ID!,$variants:[ProductVariantsBulkInput!]!){productVariantsBulkUpdate(productId:$productId,variants:$variants){productVariants{id price sku} userErrors{field message}}}',{productId,variants},'productVariantsBulkUpdate');
+    const changes=list(b.variants);
+    if(!changes.length||changes.length>100)throw new Error('Select 1 to 100 changed variants.');
+    const options=changes.some(v=>v.optionValues?.length)?await productOptions(productId):[];
+    const variants=changes.map(v=>({
+      id:id(v.id,'ProductVariant'),
+      price:money(v.price),
+      compareAtPrice:v.compareAtPrice===''||v.compareAtPrice==null?null:money(v.compareAtPrice),
+      inventoryItem:{sku:str(v.sku||'')},
+      ...(v.optionValues?.length?{optionValues:optionValues(v.optionValues,options)}:{})
+    }));
+    return mutation('mutation EditVariants($productId:ID!,$variants:[ProductVariantsBulkInput!]!){productVariantsBulkUpdate(productId:$productId,variants:$variants){productVariants{id price sku} userErrors{field message}}}',{productId,variants},'productVariantsBulkUpdate');
+  },
+  async addOptions(b){
+    const productId=id(b.id,'Product');
+    const current=await productOptions(productId);
+    const options=[['Color',colorOption,b.color],['Size',name=>/^size$/i.test(name),b.size]]
+      .filter(([,matches,value])=>value&&!current.some(option=>matches(option.name)))
+      .map(([name,,value])=>({name,values:[{name:str(value,60)}]}));
+    if(!options.length||options.some(option=>!option.values[0].name))throw new Error('Enter a color or size for a missing product option.');
+    if(current.filter(option=>option.name!=='Title').length+options.length>3)throw new Error('Shopify supports up to three options per product.');
+    return mutation('mutation AddOptions($id:ID!,$options:[OptionCreateInput!]!){productOptionsCreate(productId:$id,options:$options,variantStrategy:LEAVE_AS_IS){product{id} userErrors{field message}}}',{id:productId,options},'productOptionsCreate');
   },
   async addVariant(b){
     const productId=id(b.id,'Product');
-    const optionValues=list(b.optionValues).map(v=>({optionName:str(v.optionName,60),name:str(v.name,60)}));
-    if(!optionValues.length)throw new Error('Enter option values.');
-    const variants=[{optionValues,price:money(b.price),inventoryItem:{tracked:true,sku:str(b.sku||'')}}];
+    const options=await productOptions(productId);
+    const values=optionValues(b.optionValues,options);
+    if(!values.length||values.length!==options.length||new Set(values.map(value=>value.optionName)).size!==options.length)throw new Error('Enter a value for every product option.');
+    const inventoryQuantities=b.locationId?[{locationId:id(b.locationId,'Location'),availableQuantity:whole(b.quantity??0)}]:undefined;
+    if(!inventoryQuantities&&b.quantity!=null&&whole(b.quantity)>0)throw new Error('Choose an inventory location for the starting stock.');
+    const variants=[{optionValues:values,price:money(b.price),inventoryItem:{tracked:true,sku:str(b.sku||'')},inventoryQuantities}];
     return mutation('mutation AddVariant($productId:ID!,$variants:[ProductVariantsBulkInput!]!){productVariantsBulkCreate(productId:$productId,variants:$variants){productVariants{id title} userErrors{field message}}}',{productId,variants},'productVariantsBulkCreate');
+  },
+  async activateInventory(b){
+    const inventoryItemId=id(b.inventoryItemId,'InventoryItem');
+    const locationId=id(b.locationId,'Location');
+    return mutation('mutation StockAtLocation($item:ID!,$location:ID!,$key:String!){inventoryActivate(inventoryItemId:$item,locationId:$location) @idempotent(key:$key){inventoryLevel{id} userErrors{field message}}}',{item:inventoryItemId,location:locationId,key:randomUUID()},'inventoryActivate');
   },
   async inventory(b){
     const locationId=id(b.locationId,'Location');

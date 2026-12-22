@@ -24,6 +24,10 @@ globalThis.fetch=async (url,opts)=>{
   if(url.includes('/oauth/access_token'))return Response.json({access_token:'test-token',expires_in:86400});
   const {query,variables}=JSON.parse(opts.body);requests.push({query,variables});
   if(query.includes('query ProductMedia'))return Response.json({data:{product:fakeProduct()}});
+  if(query.includes('query VariantOptions'))return Response.json({data:{product:{options:fakeProduct().options}}});
+  if(query.includes('productOptionsCreate'))return Response.json({data:{productOptionsCreate:{product:{id:productId},userErrors:[]}}});
+  if(query.includes('productVariantsBulkCreate'))return Response.json({data:{productVariantsBulkCreate:{productVariants:[{id:'gid://shopify/ProductVariant/3'}],userErrors:[]}}});
+  if(query.includes('inventoryActivate'))return Response.json({data:{inventoryActivate:{inventoryLevel:{id:'gid://shopify/InventoryLevel/1'},userErrors:[]}}});
   if(query.includes('query PhotoVariants'))return Response.json({data:{product:{variants:{nodes:[{id:'gid://shopify/ProductVariant/1',selectedOptions:[{name:'Color',value:'Navy'}]},{id:'gid://shopify/ProductVariant/2',selectedOptions:[{name:'Color',value:'Red'}]}],pageInfo:{hasNextPage:false}}}}});
   if(query.includes('mutation Attach')){mediaNodes.push(...variables.media.map((image,i)=>({id:i===0?navyId:redId,alt:image.alt,status:'READY',mediaContentType:'IMAGE'})));return Response.json({data:{productUpdate:{product:{id:productId},userErrors:[]}}})}
   if(query.includes('mutation PhotoLabels')){for(const f of variables.files)mediaNodes.find(m=>m.id===f.id).alt=f.alt;return Response.json({data:{fileUpdate:{files:variables.files,userErrors:[]}}})}
@@ -172,4 +176,40 @@ test('catalog snapshot uses the chosen color and actual Shopify image labels',as
     const [p]=await syncCatalog({domain:'test.myshopify.com',token:'test'});
     assert.equal(p.defaultColor,'Red');assert.equal(p.image,'https://example.com/red.jpg');assert.equal(p.photoDetails.length,2);
   }finally{globalThis.fetch=saved}
+});
+
+test('staff can set up a missing size option while preserving the existing variants',async()=>{
+  const response=await call('addOptions',{id:productId,size:'Medium'});
+  assert.equal(response.code,200);
+  assert.match(requests.at(-1).query,/variantStrategy:LEAVE_AS_IS/);
+  assert.deepEqual(requests.at(-1).variables.options,[{name:'Size',values:[{name:'Medium'}]}]);
+});
+test('variant edits keep the variant ID and canonicalize an existing color',async()=>{
+  const variantId='gid://shopify/ProductVariant/1';
+  const response=await call('variants',{id:productId,variants:[{id:variantId,price:'32',optionValues:[{optionName:'Color',name:' navy '}]}]});
+  assert.equal(response.code,200);
+  const [variant]=requests.at(-1).variables.variants;
+  assert.equal(variant.id,variantId);
+  assert.deepEqual(variant.optionValues,[{optionName:'Color',name:'Navy'}]);
+});
+test('staff can enter a new variant color and set starting stock at a location',async()=>{
+  const locationId='gid://shopify/Location/1';
+  const response=await call('addVariant',{id:productId,price:'32',optionValues:[{optionName:'Color',name:'Slate'}],locationId,quantity:'7'});
+  assert.equal(response.code,200);
+  const [variant]=requests.at(-1).variables.variants;
+  assert.deepEqual(variant.optionValues,[{optionName:'Color',name:'Slate'}]);
+  assert.deepEqual(variant.inventoryQuantities,[{locationId,availableQuantity:7}]);
+});
+test('staff can label a photo with a color before creating its sellable variant',async()=>{
+  mediaNodes=[{id:navyId,alt:'Original',status:'READY',mediaContentType:'IMAGE'}];
+  const response=await call('labels',{id:productId,labels:[{id:navyId,color:'Slate',view:'Front'}]});
+  assert.equal(response.code,200);
+  assert.equal(response.body.website.queued,true);
+  assert.deepEqual(parsePhotoLabel(mediaNodes[0].alt),{color:'Slate',view:'Front'});
+});
+test('tracked inventory can be activated at a new location',async()=>{
+  const response=await call('activateInventory',{inventoryItemId:'gid://shopify/InventoryItem/1',locationId:'gid://shopify/Location/2'});
+  assert.equal(response.code,200);
+  assert.equal(requests.at(-1).variables.location,'gid://shopify/Location/2');
+  assert.match(requests.at(-1).query,/@idempotent/);
 });
