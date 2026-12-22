@@ -70,35 +70,195 @@ for (const panel of document.querySelectorAll('dialog')) {
 
 const bagContent = document.querySelector('#bag-content');
 function updateBag() {
-  try { localStorage.setItem(bagKey, JSON.stringify(bag)); } catch { /* Keep the in-page bag usable. */ }
+  try {
+    localStorage.setItem(
+      bagKey,
+      JSON.stringify(bag)
+    );
+  } catch {
+    // Keep the in-page bag usable.
+  }
+
   const lines = Object.entries(bag);
-  const count = lines.reduce((total, [, quantity]) => total + quantity, 0);
-  const badge = document.querySelector('[data-bag-count]');
+
+  const count = lines.reduce(
+    (total, [, quantity]) => total + quantity,
+    0
+  );
+
+  const badge = document.querySelector(
+    '[data-bag-count]'
+  );
+
   badge.textContent = count;
-  badge.closest('a').setAttribute('aria-label', count ? `Shopping bag, ${count} items` : 'Shopping bag');
+
+  badge.closest('a').setAttribute(
+    'aria-label',
+    count
+      ? `Shopping bag, ${count} items`
+      : 'Shopping bag'
+  );
+
   if (!lines.length) {
-    bagContent.innerHTML = '<p>Your bag is empty.</p><a class="button" href="/shop">Explore gear</a>';
+    bagContent.innerHTML = `
+      <p>Your bag is empty.</p>
+      <a class="button" href="/shop">
+        Explore gear
+      </a>
+    `;
+
     return;
   }
+
   let subtotal = 0;
+
   let available = true;
+
   const items = lines.map(([id, quantity]) => {
-    const {product, variant} = variants.get(id);
+
+    const { product, variant } = variants.get(id);
+
+    const max = maximumQuantity(variant);
+
+    const valid = canPurchaseQuantity(
+      variant,
+      quantity
+    );
+
     subtotal += variant.price * quantity;
-    available &&= variant.available;
-    return `<article class="bag-line"><a href="${productPath(product)}"><img src="${esc(colorGallery(product,variant.values[product.options.findIndex(colorOption)],variant.image)[0]?.src||variant.image||product.image)}" alt=""></a>
-      <div><a href="${productPath(product)}">${esc(product.name)}</a>
-        <small>${variant.name === 'Default Title' ? '' : esc(variant.name)}${variant.available ? '' : ' · Unavailable'}</small>
+
+    available &&= valid;
+
+    const color = variant.values[
+      product.options.findIndex(colorOption)
+    ];
+
+    const image =
+      colorGallery(
+        product,
+        color,
+        variant.image
+      )[0]?.src ||
+      variant.image ||
+      product.image;
+
+    const stockMessage = max === 0
+      ? 'Unavailable'
+      : quantity > max
+        ? `Only ${max} available`
+        : '';
+
+    return `<article
+      class="bag-line${valid ? '' : ' is-unavailable'}"
+    >
+
+      <a href="${productPath(product)}">
+
+        <img
+          src="${esc(image)}"
+          alt="${esc(product.name)}"
+        >
+
+      </a>
+
+      <div>
+
+        <a href="${productPath(product)}">
+          ${esc(product.name)}
+        </a>
+
+        <small>
+          ${variant.name === 'Default Title'
+            ? ''
+            : esc(variant.name)
+          }
+        </small>
+
+        ${stockMessage
+          ? `<small class="bag-stock-message">
+              ${esc(stockMessage)}
+            </small>`
+          : ''
+        }
+
         <div class="bag-actions">
-          <label>Quantity<input type="number" min="1" max="99" data-quantity="${id}" value="${quantity}"></label>
-          <button type="button" data-remove="${id}">Remove</button>
+
+          <label>
+            Quantity
+
+            <input
+              type="number"
+              min="1"
+              max="${Math.max(1, max)}"
+              data-quantity="${esc(id)}"
+              value="${quantity}"
+              ${max === 0 ? 'disabled' : ''}
+            >
+
+          </label>
+
+          <button
+            type="button"
+            data-remove="${esc(id)}"
+          >
+            Remove
+          </button>
+
         </div>
+
       </div>
-      <span>${currency.format(variant.price * quantity)}</span></article>`;
+
+      <span>
+        ${currency.format(
+          variant.price * quantity
+        )}
+      </span>
+
+    </article>`;
+
   }).join('');
-  bagContent.innerHTML = `${items}<div class="bag-summary"><p><strong>Subtotal</strong> <span>${currency.format(subtotal)}</span></p>
-    ${available ? '<button class="button" type="button" data-checkout>Checkout</button><p role="status" data-checkout-status></p>' : '<p>Remove unavailable items to continue.</p>'}
-    <small>Shipping and taxes are confirmed at checkout.</small></div>`;
+
+  bagContent.innerHTML = `
+
+    ${items}
+
+    <div class="bag-summary">
+
+      <p>
+
+        <strong>Subtotal</strong>
+
+        <span>
+          ${currency.format(subtotal)}
+        </span>
+
+      </p>
+
+      ${available
+        ? `<button
+            class="button"
+            type="button"
+            data-checkout
+          >
+            Checkout
+          </button>
+
+          <p
+            role="status"
+            data-checkout-status
+          ></p>`
+        : `<p class="bag-stock-message">
+            Update quantities or remove unavailable
+            items to continue.
+          </p>`
+      }
+
+      <small>
+        Shipping and taxes are confirmed at checkout.
+      </small>
+
+    </div>`;
+
 }
 updateBag();
 bagContent.addEventListener('click', async event => {
@@ -118,11 +278,40 @@ bagContent.addEventListener('click', async event => {
   }
 });
 bagContent.addEventListener('change', event => {
-  const input = event.target.closest('[data-quantity]');
+  const input = event.target.closest(
+    '[data-quantity]'
+  );
+
   if (!input) return;
-  bag[input.dataset.quantity] = Math.min(99, Math.max(1, Number.parseInt(input.value, 10) || 1));
+
+  const id = input.dataset.quantity;
+
+  const entry = variants.get(id);
+
+  if (!entry) return;
+
+  const max = maximumQuantity(
+    entry.variant
+  );
+
+  if (max === 0) {
+    updateBag();
+    return;
+  }
+
+  const requested =
+    Number.parseInt(input.value, 10) || 1;
+
+  bag[id] = Math.min(
+    max,
+    Math.max(1, requested)
+  );
+
   updateBag();
-  bagContent.querySelector(`[data-quantity="${input.dataset.quantity}"]`).focus();
+
+  bagContent.querySelector(
+    `[data-quantity="${id}"]`
+  )?.focus();
 });
 
 function setImage(container, src) {
@@ -143,62 +332,400 @@ function setImage(container, src) {
 
 function selectedOptions(form) {
   const values = [];
-  for (const field of form.querySelectorAll('select[data-option], input[data-option]:checked')) {
-    values[Number(field.dataset.option)] = field.value;
+
+  for (const field of form.querySelectorAll(
+    'select[data-option]:enabled, input[data-option]:checked:enabled'
+  )) {
+    values[Number(field.dataset.option)] =
+      field.value;
   }
+
   return values;
 }
 
 function currentVariant(form, product) {
+  if (!product) return null;
+
   const values = selectedOptions(form);
-  return product.variants.find(variant => variant.values.every((value, index) => value === values[index]));
+
+  return product.variants.find(variant =>
+    variant.values.every(
+      (value, index) =>
+        value === values[index]
+    )
+  );
+}
+
+function refreshPurchaseForm(form, changedField = null) {
+  if (!form) return;
+
+  const product = products.get(
+    form.dataset.purchase
+  );
+
+  if (!product) return;
+
+  const action = form.querySelector(
+    '.purchase-button'
+  );
+
+  const availableVariants =
+    product.variants.filter(
+      variant => maximumQuantity(variant) > 0
+    );
+
+  if (
+    form.dataset.soldOut === 'true' ||
+    !availableVariants.length
+  ) {
+    if (action) {
+      action.disabled = true;
+      action.textContent = 'Sold out';
+    }
+
+    return;
+  }
+
+  const si = sizeIndex(product);
+
+  const ci = product.options.findIndex(
+    colorOption
+  );
+
+  let values = selectedOptions(form);
+
+  const changedIndex = changedField
+    ? Number(changedField.dataset.option)
+    : -1;
+
+  // When a customer changes colors,
+  // choose a compatible combination
+  // of any additional product options.
+
+  if (
+    ci >= 0 &&
+    changedIndex === ci
+  ) {
+    const matching = availableVariants.filter(
+      variant =>
+        variant.values[ci] === values[ci]
+    );
+
+    const preferred =
+      matching.find(variant =>
+        variant.values.every(
+          (value, index) =>
+            index === si ||
+            index === ci ||
+            value === values[index]
+        )
+      ) || matching[0];
+
+    if (preferred) {
+      for (const select of form.querySelectorAll(
+        'select[data-option]'
+      )) {
+        const index = Number(
+          select.dataset.option
+        );
+
+        select.value =
+          preferred.values[index];
+      }
+    }
+
+    values = selectedOptions(form);
+  }
+
+  // Update additional product option selectors.
+
+  for (const select of form.querySelectorAll(
+    'select[data-option]'
+  )) {
+    const index = Number(
+      select.dataset.option
+    );
+
+    for (const option of select.options) {
+      option.disabled =
+        !availableVariants.some(variant =>
+          variant.values[index] ===
+            option.value &&
+          (
+            ci < 0 ||
+            variant.values[ci] === values[ci]
+          )
+        );
+    }
+
+    if (
+      select.selectedIndex < 0 ||
+      select.selectedOptions[0]?.disabled
+    ) {
+      const firstAvailable =
+        [...select.options].find(
+          option => !option.disabled
+        );
+
+      if (firstAvailable) {
+        select.value = firstAvailable.value;
+      }
+    }
+  }
+
+  values = selectedOptions(form);
+
+  // Update the sizes for the selected color.
+
+  for (const size of form.querySelectorAll(
+    'input[name="size-option"]'
+  )) {
+    const available =
+      availableVariants.some(variant =>
+        variant.values[si] === size.value &&
+        variant.values.every(
+          (value, index) =>
+            index === si ||
+            value === values[index]
+        )
+      );
+
+    size.disabled = !available;
+
+    if (!available) {
+      size.checked = false;
+    }
+
+    size.closest('label')?.classList.toggle(
+      'is-unavailable',
+      !available
+    );
+
+    size.setAttribute(
+      'aria-label',
+      available
+        ? size.value
+        : `${size.value} - Sold out`
+    );
+  }
+
+  values = selectedOptions(form);
+
+  const variant = currentVariant(
+    form,
+    product
+  );
+
+  const needsSize =
+    si >= 0 && !values[si];
+
+  const hasSize = Boolean(
+    form.querySelector(
+      'input[name="size-option"]:enabled'
+    )
+  );
+
+  const preview =
+    variant?.available
+      ? variant
+      : availableVariants.find(v =>
+          v.values.every(
+            (value, index) =>
+              index === si ||
+              value === values[index]
+          )
+        );
+
+  const quantity = form.querySelector(
+    'input[name="quantity"]'
+  );
+
+  const remaining = variant?.available
+    ? Math.max(
+        0,
+        maximumQuantity(variant) -
+        (bag[variant.id] || 0)
+      )
+    : 0;
+
+  if (quantity) {
+    quantity.disabled =
+      !needsSize && remaining === 0;
+
+    quantity.max = needsSize
+      ? 99
+      : Math.max(1, remaining);
+
+    quantity.value = Math.max(
+      1,
+      Math.min(
+        Number(quantity.max),
+        Number.parseInt(quantity.value, 10) || 1
+      )
+    );
+  }
+
+  if (action) {
+    action.disabled = needsSize
+      ? !hasSize
+      : !variant?.available ||
+        remaining === 0;
+
+    action.textContent = needsSize
+      ? hasSize
+        ? 'Choose a size'
+        : 'Sold out'
+      : !variant?.available
+        ? 'Sold out'
+        : remaining === 0
+          ? 'Maximum in bag'
+          : 'Add to bag';
+  }
+
+  const status = form.querySelector(
+    '.purchase-status'
+  );
+
+  if (status) {
+    status.textContent =
+      !needsSize &&
+      variant?.available &&
+      remaining === 0
+        ? 'All available stock is already in your bag.'
+        : '';
+  }
+
+  const variantPrice = form.querySelector(
+    '.variant-price'
+  );
+
+  if (variantPrice) {
+    variantPrice.textContent = preview
+      ? currency.format(preview.price)
+      : '';
+
+    variantPrice.hidden =
+      !preview ||
+      Boolean(
+        form.closest('.product-order') &&
+        preview.price === product.price
+      );
+  }
+
+  // Update the mobile purchase button.
+
+  const stickyButton =
+    form.parentElement.querySelector(
+      '[data-mobile-purchase]'
+    );
+
+  if (stickyButton && action) {
+    stickyButton.textContent =
+      action.textContent;
+
+    stickyButton.disabled =
+      action.disabled;
+
+    stickyButton.previousElementSibling.textContent =
+      preview
+        ? currency.format(preview.price)
+        : (product.from ? 'From ' : '') +
+          currency.format(product.price);
+  }
+
+  // Update the selected color name.
+
+  const color = ci >= 0
+    ? values[ci] || ''
+    : '';
+
+  const colorName = form.querySelector(
+    '[data-selected-color]'
+  );
+
+  if (colorName) {
+    colorName.textContent = color;
+  }
+
+  // Update the product gallery.
+
+  const gallery = form.closest(
+    '.product-detail-layout'
+  )?.querySelector('[data-gallery]');
+
+  if (
+    gallery &&
+    gallery.dataset.galleryColor !== color
+  ) {
+    const photos = colorGallery(
+      product,
+      color,
+      preview?.image
+    );
+
+    gallery.dataset.galleryColor = color;
+
+    const stage = gallery.querySelector(
+      '.gallery-images'
+    );
+
+    stage.innerHTML =
+      galleryMarkup(photos);
+
+    stage.scrollLeft = 0;
+
+    gallery.querySelector(
+      '.gallery-thumbs'
+    ).innerHTML = galleryThumbs(photos);
+
+    gallery.querySelector(
+      '.gallery-counter'
+    ).hidden = photos.length <= 1;
+
+    gallery.querySelector(
+      '[data-gallery-count]'
+    ).textContent = `1 / ${photos.length}`;
+
+  } else if (!color && preview?.image) {
+    setImage(gallery, preview.image);
+  }
+
+  // Update the quick-shop product image.
+
+  const quickImage = form.closest(
+    '#quick-panel'
+  )?.querySelector('.quick-product img');
+
+  if (quickImage) {
+    quickImage.src =
+      colorGallery(
+        product,
+        color,
+        preview?.image
+      )[0]?.src ||
+      product.image;
+  }
 }
 
 document.addEventListener('change', event => {
-  const field = event.target.closest('[data-option]');
+  const field = event.target.closest(
+    '[data-option]'
+  );
+
   if (!field) return;
-  const form = field.closest('[data-purchase]');
-  const product = products.get(form.dataset.purchase);
-  const index = sizeIndex(product);
-  const values = selectedOptions(form);
-  for (const size of form.querySelectorAll('input[name="size-option"]')) {
-    size.disabled = !product.variants.some(variant => variant.available &&
-      variant.values[index] === size.value &&
-      variant.values.every((value, n) => n === index || value === values[n]));
-    if (size.disabled) size.checked = false;
-  }
-  const variant = currentVariant(form, product);
-  const needsSize = index >= 0 && !selectedOptions(form)[index];
-  const hasSize = form.querySelector('input[name="size-option"]:enabled');
-  const action = form.querySelector('.purchase-button');
-  action.disabled = needsSize ? !hasSize : !variant?.available;
-  action.textContent = action.disabled ? 'Sold out' : needsSize ? 'Choose a size' : 'Add to bag';
-  const variantPrice = form.querySelector('.variant-price');
-  variantPrice.textContent = variant ? currency.format(variant.price) : '';
-  variantPrice.hidden = !variant || (form.closest('.product-order') && variant.price === product.price);
-  const stickyButton = form.parentElement.querySelector('[data-mobile-purchase]');
-  if (stickyButton) {
-    stickyButton.textContent = action.textContent;
-    stickyButton.disabled = action.disabled;
-    stickyButton.previousElementSibling.textContent = variant ? currency.format(variant.price) :
-      (product.from ? 'From ' : '') + currency.format(product.price);
-  }
-  const preview = variant || product.variants.find(v =>
-    v.available && v.values.every((value, n) => n === index || value === values[n]));
-  const color=values[product.options.findIndex(colorOption)]||'';
-  const gallery=form.closest('.product-detail-layout')?.querySelector('[data-gallery]');
-  if(gallery&&gallery.dataset.galleryColor!==color){
-    const photos=colorGallery(product,color,preview?.image);
-    gallery.dataset.galleryColor=color;
-    const stage=gallery.querySelector('.gallery-images');
-    stage.innerHTML=galleryMarkup(photos);stage.scrollLeft=0;
-    gallery.querySelector('.gallery-thumbs').innerHTML=galleryThumbs(photos);
-    gallery.querySelector('.gallery-counter').hidden=photos.length<=1;
-    gallery.querySelector('[data-gallery-count]').textContent=`1 / ${photos.length}`;
-  }else if(!color&&preview?.image)setImage(gallery,preview.image);
-  const quickImage=form.closest('#quick-panel')?.querySelector('.quick-product img');
-  if(quickImage)quickImage.src=colorGallery(product,color,preview?.image)[0]?.src||product.image;
+
+  const form = field.closest(
+    '[data-purchase]'
+  );
+
+  refreshPurchaseForm(form, field);
 });
+
+for (const form of document.querySelectorAll(
+  '[data-purchase]'
+)) {
+  refreshPurchaseForm(form);
+}
 
 const productAction = document.querySelector('.product-order .purchase-button');
 const mobilePurchase = document.querySelector('.mobile-purchase');
@@ -239,43 +766,204 @@ for (const gallery of document.querySelectorAll('[data-gallery]')) {
 }
 
 document.addEventListener('submit', event => {
-  const form = event.target.closest('[data-purchase]');
+  const form = event.target.closest(
+    '[data-purchase]'
+  );
+
   if (!form) return;
+
   event.preventDefault();
-  const variant = currentVariant(form, products.get(form.dataset.purchase));
-  const quantity = Number(form.elements.quantity.value);
-  if (!variant?.available || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) return;
-  if ((bag[variant.id] || 0) + quantity > 99) {
-    form.querySelector('.purchase-status').textContent = 'A maximum of 99 may be added per option.';
+
+  if (form.dataset.soldOut === 'true') {
     return;
   }
-  bag[variant.id] = (bag[variant.id] || 0) + quantity;
+
+  const product = products.get(
+    form.dataset.purchase
+  );
+
+  if (!product) return;
+
+  const status = form.querySelector(
+    '.purchase-status'
+  );
+
+  const variant = currentVariant(
+    form,
+    product
+  );
+
+  const quantity = Number(
+    form.elements.quantity?.value
+  );
+
+  if (!variant?.available) {
+    if (status) {
+      status.textContent =
+        'Please choose an available option.';
+    }
+
+    return;
+  }
+
+  if (
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 99
+  ) {
+    if (status) {
+      status.textContent =
+        'Please enter a valid quantity.';
+    }
+
+    return;
+  }
+
+  const existing = bag[variant.id] || 0;
+
+  const total = existing + quantity;
+
+  const max = maximumQuantity(variant);
+
+  if (!canPurchaseQuantity(variant, total)) {
+    const remaining = Math.max(
+      0,
+      max - existing
+    );
+
+    if (status) {
+      status.textContent = remaining > 0
+        ? `Only ${remaining} more available.`
+        : 'All available stock is already in your bag.';
+    }
+
+    return;
+  }
+
+  bag[variant.id] = total;
+
   updateBag();
-  const trigger = form.closest('#quick-panel') ? opener : form.querySelector('.purchase-button');
+
+  const trigger = form.closest('#quick-panel')
+    ? opener
+    : form.querySelector('.purchase-button');
+
   open('bag-panel', trigger);
+
+  refreshPurchaseForm(form);
 });
 
 document.addEventListener('click', event => {
-  const button = event.target.closest('[data-open]');
-  if (button && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+
+  const button = event.target.closest(
+    '[data-open]'
+  );
+
+  if (
+    button &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.shiftKey
+  ) {
     event.preventDefault();
-    open(button.dataset.open, button);
+
+    open(
+      button.dataset.open,
+      button
+    );
   }
-  const quick = event.target.closest('[data-quick]');
-  if (quick) {
-    const product = products.get(quick.dataset.quick);
-    const variant=defaultVariant(product);
-    if (!variant) return;
-    document.querySelector('#quick-content').innerHTML =
-      `<div class="quick-product"><img src="${product.image}" alt=""><h3>${esc(product.name)}</h3></div>` + purchaseControls(product, variant);
+
+  const quick = event.target.closest(
+    '[data-quick]'
+  );
+
+  if (quick && !quick.disabled) {
+    const product = products.get(
+      quick.dataset.quick
+    );
+
+    if (!product) return;
+
+    const variant = defaultVariant(product);
+
+    if (
+      !variant ||
+      !product.variants.some(
+        v => maximumQuantity(v) > 0
+      )
+    ) {
+      return;
+    }
+
+    const content = document.querySelector(
+      '#quick-content'
+    );
+
+    content.innerHTML = `
+      <div class="quick-product">
+
+        <img
+          src="${esc(product.image)}"
+          alt="${esc(product.name)}"
+        >
+
+        <h3>${esc(product.name)}</h3>
+
+      </div>
+    ` + purchaseControls(
+      product,
+      variant
+    );
+
+    refreshPurchaseForm(
+      content.querySelector(
+        '[data-purchase]'
+      )
+    );
+
     open('quick-panel', quick);
   }
-  const thumb = event.target.closest('[data-image]');
-  if (thumb) setImage(thumb.closest('[data-gallery]'), thumb.dataset.image);
-  const remove = event.target.closest('[data-remove]');
+
+  const thumb = event.target.closest(
+    '[data-image]'
+  );
+
+  if (thumb) {
+    setImage(
+      thumb.closest('[data-gallery]'),
+      thumb.dataset.image
+    );
+  }
+
+  const remove = event.target.closest(
+    '[data-remove]'
+  );
+
   if (remove) {
     delete bag[remove.dataset.remove];
+
     updateBag();
-    document.querySelector('#bag-panel [data-close]').focus();
+
+    document.querySelector(
+      '#bag-panel [data-close]'
+    )?.focus();
+  }
+
+  for (const form of document.querySelectorAll(
+    '[data-purchase]'
+  )) {
+    if (remove) {
+      refreshPurchaseForm(form);
+    }
+  }
+
+});
+
+bagContent.addEventListener('change', () => {
+  for (const form of document.querySelectorAll(
+    '[data-purchase]'
+  )) {
+    refreshPurchaseForm(form);
   }
 });
