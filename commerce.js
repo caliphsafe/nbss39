@@ -10,8 +10,45 @@ const bagKey = 'nbss-shopping-bag';
 let bag;
 try { bag = JSON.parse(localStorage.getItem(bagKey) || '{}'); } catch { bag = {}; }
 if (!bag || typeof bag !== 'object' || Array.isArray(bag)) bag = {};
-bag = Object.fromEntries(Object.entries(bag).filter(([id, quantity]) =>
-  variants.has(id) && Number.isInteger(quantity) && quantity > 0 && quantity <= 99));
+bag = Object.fromEntries(
+  Object.entries(bag).filter(([id, quantity]) =>
+    variants.has(id) &&
+    Number.isInteger(quantity) &&
+    quantity > 0 &&
+    quantity <= 99
+  )
+);
+
+function maximumQuantity(variant) {
+  if (!variant?.available) {
+    return 0;
+  }
+
+  if (variant.quantityAvailable == null) {
+    return 99;
+  }
+
+  const quantity = Number(
+    variant.quantityAvailable
+  );
+
+  if (!Number.isFinite(quantity)) {
+    return 99;
+  }
+
+  return Math.max(
+    0,
+    Math.min(99, Math.floor(quantity))
+  );
+}
+
+function canPurchaseQuantity(variant, quantity) {
+  return (
+    Number.isInteger(quantity) &&
+    quantity > 0 &&
+    quantity <= maximumQuantity(variant)
+  );
+}
 
 let opener;
 function open(id, trigger) {
