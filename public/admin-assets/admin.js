@@ -1,4 +1,13 @@
-import {views,colorOption,colorKey,photoLabel,parsePhotoLabel,chosenColor} from '../photo-labels.js';
+import {
+  views,
+  colorOption,
+  colorKey,
+  photoLabel,
+  parsePhotoLabel,
+  chosenColor,
+  disabledColors,
+  isColorEnabled
+} from '../photo-labels.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const money=(v,c='USD')=>new Intl.NumberFormat('en-US',{style:'currency',currency:c}).format(Number(v||0));
@@ -169,12 +178,512 @@ async function upload(files,title,labels=[]){
     result.push({originalSource:t.resourceUrl,alt:label?photoLabel(title,label.color,label.view):title,...(label||{})});
   }return result;
 }
-function values(form){return {title:formVal(form,'title'),productType:formVal(form,'productType'),vendor:formVal(form,'vendor'),price:formVal(form,'price'),locationId:formVal(form,'locationId'),sizes:split(formVal(form,'sizes')),colors:split(formVal(form,'colors')),quantity:formVal(form,'quantity'),tags:split(formVal(form,'tags')),descriptionHtml:description(formVal(form,'description'))}}
-function renderEditor(){
-  const p=editor;
-  inventoryLocation=locations.some(location=>location.id===inventoryLocation)?inventoryLocation:locations.length===1?locations[0].id:'';
+function values(form) {
+  return {
+    title: formVal(form, 'title'),
+    productType: formVal(form, 'productType'),
+    vendor: formVal(form, 'vendor'),
+    price: formVal(form, 'price'),
+    locationId: formVal(form, 'locationId'),
+    sizes: split(formVal(form, 'sizes')),
+    colors: split(formVal(form, 'colors')),
+    quantity: formVal(form, 'quantity'),
+    tags: split(formVal(form, 'tags')),
+    descriptionHtml: description(
+      formVal(form, 'description')
+    )
+  };
+}
+
+function colorAvailabilityPanel(p) {
+
+  const colors = Array.isArray(p.colorAvailability)
+    ? p.colorAvailability
+    : [];
+
+  if (!colors.length) {
+    return '';
+  }
+
+  return `
+
+    <section
+      class="color-availability-panel"
+      data-color-availability-panel
+    >
+
+      <div class="color-availability-heading">
+
+        <h3>Color availability</h3>
+
+        <p class="small">
+          Choose which colors customers can purchase.
+          Colors with no available inventory are
+          automatically hidden from the online store.
+        </p>
+
+      </div>
+
+      <div class="color-availability-toolbar">
+
+        <button
+          type="button"
+          data-enable-all-colors
+        >
+          Enable all
+        </button>
+
+        <button
+          type="button"
+          data-disable-all-colors
+        >
+          Disable all
+        </button>
+
+      </div>
+
+      <div class="color-availability-list">
+
+        ${colors.map(item => {
+
+          const enabled = item.enabled !== false;
+
+          const hasStock = item.hasStock === true;
+
+          const visible = enabled && hasStock;
+
+          const status = !enabled
+            ? 'Manually disabled'
+            : hasStock
+              ? 'Visible on website'
+              : 'Sold out';
+
+          return `
+
+            <article
+              class="color-availability-row${visible
+                ? ''
+                : ' is-hidden'
+              }"
+              data-color-row
+              data-has-stock="${hasStock}"
+            >
+
+              <div class="color-availability-main">
+
+                <label class="color-availability-check">
+
+                  <input
+                    type="checkbox"
+                    data-color-enabled
+                    value="${esc(item.color)}"
+                    ${enabled ? 'checked' : ''}
+                  >
+
+                  <span class="color-availability-name">
+                    ${esc(item.color)}
+                  </span>
+
+                </label>
+
+                <span
+                  class="color-stock-status ${visible
+                    ? 'status-visible'
+                    : enabled
+                      ? 'status-sold-out'
+                      : 'status-disabled'
+                  }"
+                  data-color-status
+                >
+                  ${status}
+                </span>
+
+              </div>
+
+              <div class="color-inventory-summary">
+
+                <span>
+                  <strong>
+                    ${esc(item.totalInventory ?? 0)}
+                  </strong>
+                  tracked units
+                </span>
+
+                <span>
+                  <strong data-available-size-count>
+                    ${enabled
+                      ? item.availableSizes
+                      : 0
+                    }
+                  </strong>
+                  of ${esc(item.totalSizes ?? 0)}
+                  variants available
+                </span>
+
+              </div>
+
+              <div class="color-size-grid">
+
+                ${(item.sizes || []).map(size => {
+
+                  const inStock =
+                    size.inStock === true;
+
+                  return `
+
+                    <div
+                      class="color-size-cell${inStock
+                        ? ''
+                        : ' is-sold-out'
+                      }"
+                      data-color-size
+                      data-size-in-stock="${inStock}"
+                    >
+
+                      <span class="color-size-name">
+                        ${esc(size.size)}
+                      </span>
+
+                      <strong class="color-size-quantity">
+                        ${size.tracked === false
+                          ? 'Not tracked'
+                          : esc(size.quantity ?? 0)
+                        }
+                      </strong>
+
+                      <span
+                        class="color-size-status"
+                        data-size-status
+                      >
+                        ${!enabled
+                          ? 'Disabled'
+                          : inStock
+                            ? 'In stock'
+                            : 'Sold out'
+                        }
+                      </span>
+
+                    </div>
+
+                  `;
+
+                }).join('')}
+
+              </div>
+
+            </article>
+
+          `;
+
+        }).join('')}
+
+      </div>
+
+      <p
+        class="small color-availability-note"
+        data-color-save-note
+      >
+        Use Save details to apply your color settings.
+        Disabling a color does not delete its inventory
+        or product photos.
+      </p>
+
+    </section>
+
+  `;
+}
+
+function updateColorAvailabilityRow(row) {
+
+  if (!row) return;
+
+  const checkbox = row.querySelector(
+    '[data-color-enabled]'
+  );
+
+  if (!checkbox) return;
+
+  const enabled = checkbox.checked;
+
+  const hasStock =
+    row.dataset.hasStock === 'true';
+
+  const visible = enabled && hasStock;
+
+  row.classList.toggle(
+    'is-hidden',
+    !visible
+  );
+
+  const status = row.querySelector(
+    '[data-color-status]'
+  );
+
+  if (status) {
+
+    status.textContent = !enabled
+      ? 'Manually disabled'
+      : hasStock
+        ? 'Visible on website'
+        : 'Sold out';
+
+    status.classList.toggle(
+      'status-visible',
+      visible
+    );
+
+    status.classList.toggle(
+      'status-sold-out',
+      enabled && !hasStock
+    );
+
+    status.classList.toggle(
+      'status-disabled',
+      !enabled
+    );
+  }
+
+  let availableCount = 0;
+
+  for (const size of row.querySelectorAll(
+    '[data-color-size]'
+  )) {
+
+    const inStock =
+      size.dataset.sizeInStock === 'true';
+
+    if (enabled && inStock) {
+      availableCount++;
+    }
+
+    size.classList.toggle(
+      'is-disabled',
+      !enabled
+    );
+
+    const sizeStatus = size.querySelector(
+      '[data-size-status]'
+    );
+
+    if (sizeStatus) {
+      sizeStatus.textContent = !enabled
+        ? 'Disabled'
+        : inStock
+          ? 'In stock'
+          : 'Sold out';
+    }
+  }
+
+  const count = row.querySelector(
+    '[data-available-size-count]'
+  );
+
+  if (count) {
+    count.textContent = availableCount;
+  }
+
+  const note = row.closest(
+    '[data-color-availability-panel]'
+  )?.querySelector('[data-color-save-note]');
+
+  if (note) {
+    note.textContent =
+      'Color settings changed. Click Save details to apply them.';
+
+    note.classList.add(
+      'has-unsaved-changes'
+    );
+  }
+}
+
+function readColorAvailability(form) {
+
+  return [
+    ...form.querySelectorAll(
+      '[data-color-enabled]'
+    )
+  ].map(input => ({
+    color: input.value,
+    enabled: input.checked
+  }));
+
+}
+
+document.addEventListener('change', event => {
+
+  const input = event.target.closest(
+    '[data-color-enabled]'
+  );
+
+  if (!input) return;
+
+  updateColorAvailabilityRow(
+    input.closest('[data-color-row]')
+  );
+
+});
+
+document.addEventListener('click', event => {
+
+  const button = event.target.closest(
+    '[data-enable-all-colors], [data-disable-all-colors]'
+  );
+
+  if (!button) return;
+
+  const panel = button.closest(
+    '[data-color-availability-panel]'
+  );
+
+  if (!panel) return;
+
+  const enabled = button.hasAttribute(
+    'data-enable-all-colors'
+  );
+
+  for (const input of panel.querySelectorAll(
+    '[data-color-enabled]'
+  )) {
+
+    input.checked = enabled;
+
+    updateColorAvailabilityRow(
+      input.closest('[data-color-row]')
+    );
+
+  }
+
+});
+
+function renderEditor() {
+  const p = editor;
+
+  inventoryLocation =
+    locations.some(
+      location => location.id === inventoryLocation
+    )
+      ? inventoryLocation
+      : locations.length === 1
+        ? locations[0].id
+        : '';
   view.innerHTML='<div class="editor-title"><div><h2>'+esc(p.title)+'</h2><p class="small">'+esc(p.status)+' · '+esc(p.handle)+'</p></div><a href="'+adminLink('products',p.id)+'" target="_blank" rel="noopener">Open in Shopify</a></div>'+
-  panel('Product information','<form id="details-form"><div class="field-grid"><label class="wide">Product name<input name="title" required maxlength="250" value="'+esc(p.title)+'"></label><label>Category<select name="productType" required>'+typeOptions(selectedCategory(p),true)+'</select></label><label>Vendor<input name="vendor" value="'+esc(p.vendor)+'"></label>'+(editorColors(p).length?'<label>Default storefront color<select name="defaultColor">'+colorOptions(editorColors(p),chosenColor(p.tags),'Automatic (Shopify cover)')+'</select></label>':'')+'<label class="wide">Tags (comma separated)<input name="tags" value="'+esc((p.tags||[]).filter(t=>!/^NBSS_CATEGORY:|^NBSS_DEFAULT_COLOR:/i.test(t)).join(', '))+'"></label><label class="wide">Product description (HTML retained)<textarea rows="7" name="descriptionHtml">'+esc(p.descriptionHtml)+'</textarea></label></div><div class="actions"><button class="primary">Save details</button></div></form>')+
+    panel('Product information', `
+
+    <form id="details-form">
+
+      <div class="field-grid">
+
+        <label class="wide">
+
+          Product name
+
+          <input
+            name="title"
+            required
+            maxlength="250"
+            value="${esc(p.title)}"
+          >
+
+        </label>
+
+        <label>
+
+          Category
+
+          <select
+            name="productType"
+            required
+          >
+
+            ${typeOptions(
+              selectedCategory(p),
+              true
+            )}
+
+          </select>
+
+        </label>
+
+        <label>
+
+          Vendor
+
+          <input
+            name="vendor"
+            value="${esc(p.vendor)}"
+          >
+
+        </label>
+
+        ${editorColors(p).length
+          ? `
+
+            <label>
+
+              Default storefront color
+
+              <select name="defaultColor">
+
+                ${colorOptions(
+                  editorColors(p),
+                  chosenColor(p.tags),
+                  'Automatic (first available color)'
+                )}
+
+              </select>
+
+            </label>
+
+          `
+          : ''
+        }
+
+        <label class="wide">
+
+          Tags (comma separated)
+
+          <input
+            name="tags"
+            value="${esc(
+              (p.tags || [])
+                .filter(tag =>
+                  !/^NBSS_CATEGORY:|^NBSS_DEFAULT_COLOR:|^NBSS_DISABLED_COLOR:/i.test(tag)
+                )
+                .join(', ')
+            )}"
+          >
+
+        </label>
+
+        <label class="wide">
+
+          Product description (HTML retained)
+
+          <textarea
+            rows="7"
+            name="descriptionHtml"
+          >${esc(p.descriptionHtml)}</textarea>
+
+        </label>
+
+      </div>
+
+      ${colorAvailabilityPanel(p)}
+
+      <div class="actions">
+
+        <button
+          class="primary"
+          type="submit"
+        >
+          Save details
+        </button>
+
+      </div>
+
+    </form>
+
+  `)+
   variantPanel(p)+
   panel('Publication','<p class="small">Active + Headless publishes this product to the NBSS sales channel. Draft and Archive change its Shopify status across sales channels. Changes automatically update the website.</p><div class="actions"><button class="primary" data-status="ACTIVE">Publish to Headless</button><button data-status="DRAFT">Set draft</button><button class="danger" data-status="ARCHIVED">Archive</button></div>')+
   panel('Product photos',colorSuggestions(editorColors(p))+'<p class="small">Type a color or pick one from the product. To make a photo color selectable in the store, add a matching product variant.</p><form id="photo-labels-form"><div class="gallery">'+p.media.nodes.map(m=>{
@@ -400,7 +909,73 @@ document.addEventListener('submit',e=>{
   run(e.submitter||f.querySelector('button'),async()=>{
     if(f.id==='product-search'){query=formVal(f,'q');statusFilter=formVal(f,'status');selected.clear();await productList()}
     if(f.id==='new-form'){const data=values(f);data.media=await upload([...f.elements.photos.files],data.title,selectedPhotoLabels(f));const p=await api('create',data);await go('edit',p.id);message('Draft created in Shopify. Review it before publishing.')}
-    if(f.id==='details-form'){await api('save',{id:editor.id,title:formVal(f,'title'),productType:formVal(f,'productType'),vendor:formVal(f,'vendor'),tags:split(formVal(f,'tags')),descriptionHtml:formVal(f,'descriptionHtml'),defaultColor:formVal(f,'defaultColor')});await go('edit',editor.id);message('Product details saved.')}
+    if (f.id === 'details-form') {
+
+      const productId = editor.id;
+
+      const colorAvailability =
+        readColorAvailability(f);
+
+      const payload = {
+
+        id: productId,
+
+        title: formVal(
+          f,
+          'title'
+        ),
+
+        productType: formVal(
+          f,
+          'productType'
+        ),
+
+        vendor: formVal(
+          f,
+          'vendor'
+        ),
+
+        tags: split(
+          formVal(f, 'tags')
+        ),
+
+        descriptionHtml: formVal(
+          f,
+          'descriptionHtml'
+        ),
+
+        colorAvailability
+
+      };
+
+      if (f.elements.defaultColor) {
+
+        payload.defaultColor = formVal(
+          f,
+          'defaultColor'
+        );
+
+      }
+
+      message(
+        'Saving product details and color settings…'
+      );
+
+      await api(
+        'save',
+        payload
+      );
+
+      await go(
+        'edit',
+        productId
+      );
+
+      message(
+        'Product details and color availability saved.'
+      );
+
+    }
     if(f.id==='photo-labels-form'){
       const labels=[...f.querySelectorAll('[data-photo-id]')].map(row=>({id:row.dataset.photoId,color:row.querySelector('[data-photo-color]').value,view:row.querySelector('[data-photo-view]').value})).filter(label=>{const old=parsePhotoLabel(editor.media.nodes.find(x=>x.id===label.id)?.alt);return old.color!==label.color||old.view!==label.view});
       if(!labels.length)throw new Error('No photo label changes to save.');
