@@ -5,18 +5,39 @@ export function domain() {
   if (host !== 'new-bedford.myshopify.com') throw new Error('Set SHOPIFY_STORE_DOMAIN to new-bedford.myshopify.com.');
   return host;
 }
-export const adminConfigured = () => Boolean(process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET);
+const clientId = () => (process.env.SHOPIFY_CLIENT_ID||'').trim();
+const clientSecret = () => (process.env.SHOPIFY_CLIENT_SECRET||'').trim();
+export const adminConfigured = () => Boolean(clientId() && clientSecret());
+
+// Map Shopify's actual rejection to a safe diagnostic. Never echo the response
+// body or any credentials, even when an upstream error contains submitted data.
+export function tokenError(status, raw, requestId='') {
+  const body=String(raw||'').slice(0,8000).toLowerCase();
+  const known = [
+    [/shop_not_permitted|not owned by the same|same organization|client credentials grant.*not (?:supported|allowed)/,'shop_not_permitted','The app and NBSS store must belong to the same Shopify organization to use client credentials. Create the app from the NBSS merchant organization, or use Shopify OAuth authorization.'],
+    [/app_not_installed|not installed on (?:this|the) shop|application is not installed/,'app_not_installed','Install the released NBSS Staff Admin app on new-bedford.myshopify.com and approve its access scopes.'],
+    [/invalid_client_secret|invalid_client|client_secret.*(?:invalid|incorrect)|invalid.*client.secret|client.id.*(?:invalid|incorrect)|invalid.*client.id|client not found|could not find.*api key|unrecognized client|invalid api key|incorrect api key|invalid api.*secret/,'invalid_client','Shopify rejected the app credentials. Copy the Client ID and Client secret from the same installed NBSS Staff Admin app into Vercel Production; do not use the Headless Storefront token.'],
+    [/unsupported_grant_type|invalid_grant/,'unsupported_grant','Shopify rejected the client credentials grant. Confirm the app is installed in the NBSS merchant organization and uses the supported client credentials flow.'],
+    [/invalid_request|missing.*client|missing.*grant/,'invalid_request','Shopify rejected the token request. Verify the released app is installed and the two Dev Dashboard credential values are complete.']
+  ];
+  const match=known.find(([pattern])=>pattern.test(body));
+  const reason=match?match[1]:'unclassified';
+  const detail=match?match[2]:'Verify app installation, ownership and both Dev Dashboard credentials.';
+  const reference=/^[a-zA-Z0-9_-]{8,100}$/.test(requestId)?' Request ID: '+requestId+'.':'';
+  return new Error('Shopify authentication failed (HTTP '+status+', '+reason+'). '+detail+reference);
+}
 async function getToken() {
   if (token && Date.now()<expiresAt-60000) return token;
   if (!adminConfigured()) throw new Error('Shopify Admin credentials are not configured in Vercel.');
   refresh ??= (async()=>{
     const response=await fetch(`https://${domain()}/admin/oauth/access_token`,{
       method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},redirect:'error',
-      body:new URLSearchParams({grant_type:'client_credentials',client_id:process.env.SHOPIFY_CLIENT_ID,client_secret:process.env.SHOPIFY_CLIENT_SECRET}),
+      body:new URLSearchParams({grant_type:'client_credentials',client_id:clientId(),client_secret:clientSecret()}),
       signal:AbortSignal.timeout(12000)
     });
-    const data=await response.json().catch(()=>null);
-    if (!response.ok || !data?.access_token) throw new Error(`Shopify authentication failed (HTTP ${response.status}). Check app installation and credentials.`);
+    const raw=await response.text();
+    let data=null;try{data=JSON.parse(raw)}catch{}
+    if (!response.ok || !data?.access_token) throw tokenError(response.status,raw,response.headers.get('x-request-id')||'');
     token=data.access_token;expiresAt=Date.now()+Number(data.expires_in||86400)*1000;return token;
   })().finally(()=>{refresh=undefined});
   return refresh;

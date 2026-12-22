@@ -53,7 +53,7 @@ async function go(name,id){
     else if(name==='orders'){query='';await renderOrders(n)}
     else if(name==='discounts'){await renderDiscounts(n)}
     else if(name==='settings'){const s=await api('settings');if(n!==generation)return;renderSettings(s)}
-  }catch(e){if(n===generation){view.innerHTML='<p class="empty">Could not load this section.</p>';message(e.message,true)}}
+  }catch(e){if(n===generation){view.innerHTML=panel('Unable to load '+esc(titles[name]),'<p role="alert">'+esc(e.message)+'</p><div class="actions"><button data-retry>Try again</button><a href="https://admin.shopify.com/store/new-bedford" target="_blank" rel="noopener">Open Shopify Admin</a></div>');message(e.message,true)}}
 }
 async function productList(n=generation,append=false){
   const search=[statusFilter?'status:'+statusFilter:'',query.trim()].filter(Boolean).join(' ');
@@ -156,6 +156,7 @@ $('#menu').onclick=()=>{const open=$('#nav').classList.toggle('open');$('#menu')
 $('#sync').onclick=()=>run($('#sync'),async()=>{if(!confirm('Refresh the public NBSS website from Shopify?'))return;await api('deploy');message('Production rebuild queued. Give Vercel time to finish before checking the public website.')});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-retry')){go(current,current==='edit'?editor?.id:undefined);return}
   if(b.dataset.view||b.dataset.jump){go(b.dataset.view||b.dataset.jump);return}
   if(b.dataset.edit){go('edit',b.dataset.edit);return}
   if(b.hasAttribute('data-more-products'))run(b,()=>productList(generation,true));

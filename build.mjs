@@ -15,6 +15,18 @@ if ((config.domain || config.token || process.env.VERCEL_ENV === 'production') &
 }
 const catalog = config.token ? await syncCatalog(config) : [];
 if (config.token) console.log(`Synced ${catalog.length} NBSS products from Shopify.`);
+// Read-only admin connection check. An Admin API failure must not take the
+// public storefront offline; record only a safe diagnostic in the build log.
+if (process.env.VERCEL_ENV === 'production' && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET) {
+  try {
+    const {gql}=await import('./server/shopify-admin.js');
+    await gql('{ shop { myshopifyDomain } }');
+    console.log('NBSS Shopify Admin connection verified.');
+  } catch (error) {
+    console.warn('NBSS Shopify Admin connection unavailable: '+error.message);
+  }
+}
+
 await rm(dist, {recursive: true, force: true});
 await cp('public', dist, {recursive: true});
 for (const file of ['tops.jpg', 'bottoms.jpg', 'headwear.jpg', 'outerwear.jpg', 'youth.jpg']) {

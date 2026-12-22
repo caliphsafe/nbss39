@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/admin.js';
 import {authenticated} from '../server/admin-auth.js';
+import {tokenError} from '../server/shopify-admin.js';
 process.env.ADMIN_USERNAME='nbss';
 process.env.ADMIN_PASSWORD='test-only-strong-secret';
 process.env.ADMIN_SESSION_SECRET='test-only-session-key-with-more-than-32-characters';
@@ -24,6 +25,14 @@ async function call(action,data={},headers={},method='POST'){
   await handler({method,headers:{host:'nbss39.vercel.app',origin:'https://nbss39.vercel.app',cookie,...headers},body:{action,...data}},res);
   return result;
 }
+test('Shopify token errors distinguish app ownership, install and credential problems without leaking the response',()=>{
+  assert.match(tokenError(400,'Oauth error shop_not_permitted').message,/same Shopify organization/);
+  assert.match(tokenError(400,JSON.stringify({error:'app_not_installed'})).message,/Install the released/);
+  const error=tokenError(400,'invalid_client_secret: test-sensitive-value','request-123456');
+  assert.match(error.message,/invalid_client/);
+  assert.doesNotMatch(error.message,/test-sensitive-value/);
+  assert.match(error.message,/request-123456/);
+});
 test('configuration errors identify the relevant variable without revealing secrets',async()=>{
   const saved=process.env.ADMIN_PASSWORD, secret=process.env.ADMIN_SESSION_SECRET;
   try {
