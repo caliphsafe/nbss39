@@ -1,0 +1,196 @@
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const money=(v,c='USD')=>new Intl.NumberFormat('en-US',{style:'currency',currency:c}).format(Number(v||0));
+const categories=['Headwear','Outerwear','Tops','Bottoms','Shop Goods','Youth'];
+const titles={dashboard:'Overview',products:'Products',new:'Add product',bulk:'Bulk upload',inventory:'Inventory',orders:'Orders',discounts:'Discounts',archive:'Archive',settings:'Settings',edit:'Edit product'};
+let current='dashboard', generation=0, locations=[], products=[], selected=new Set(), cursor=null, query='', statusFilter='', editor=null, locationLevels=[], bulkGroups=[];
+let publication='';try{publication=localStorage.getItem('nbss_admin_publication')||''}catch{}
+const view=$('#view');
+function message(value='',error=false){$('#message').textContent=value;$('#message').classList.toggle('error',error)}
+function showLogin(){ $('#app').hidden=true;$('#login').hidden=false;generation++;editor=null;products=[];selected.clear();view.innerHTML='';}
+function showApp(){ $('#login').hidden=true;$('#app').hidden=false;go('dashboard') }
+async function api(action,fields={}){
+  const response=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
+  const result=await response.json().catch(()=>({error:'Server returned an invalid response.'}));
+  if(response.status===401&&action!=='login'){showLogin();throw new Error('Staff session expired. Sign in again.')}
+  if(!response.ok)throw new Error(result.error||'Request failed.');
+  return result.data??result;
+}
+async function run(button,fn){
+  if(button?.disabled)return;
+  const text=button?.textContent;
+  if(button){button.disabled=true;button.textContent='Working…'}
+  try{message();await fn()}catch(e){message(e.message,true)}
+  finally{if(button?.isConnected){button.disabled=false;button.textContent=text}}
+}
+const safeUrl=url=>{try{const u=new URL(url);return u.protocol==='https:'?esc(u.href):''}catch{return ''}};
+const image=p=>p.featuredImage?.url?'<img loading="lazy" src="'+safeUrl(p.featuredImage.url)+'" alt="">':'<span class="thumb" aria-label="No photo"></span>';
+const adminLink=(kind,id)=>'https://admin.shopify.com/store/new-bedford/'+kind+'/'+String(id).split('/').pop();
+const typeOptions=(value='',allowUnknown=false)=> (allowUnknown&&value&&!categories.includes(value)?'<option value="" selected>Choose category (current: '+esc(value)+')</option>':'<option value="">Choose category</option>')+categories.map(c=>'<option '+(value===c?'selected ':'')+'value="'+esc(c)+'">'+esc(c)+(c==='Youth'?' (not shown in shop)':'')+'</option>').join('');
+const locationOptions=()=>locations.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');
+async function getLocations(){locations=await api('locations');return locations}
+function panel(title,body){return '<section class="panel"><h2>'+title+'</h2>'+body+'</section>'}
+function load(){view.innerHTML='<p class="loading">Loading from Shopify…</p>'}
+const formVal=(form,name)=>form.elements[name]?.value??'';
+const split=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
+const description=v=>v.split(/\n\n+/).map(p=>'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('');
+function selectedCategory(p){const tag=(p.tags||[]).find(t=>/^NBSS_CATEGORY:/i.test(t));if(tag)return tag.split(':').slice(1).join(':');if(categories.includes(p.productType))return p.productType;const s=[p.title,p.productType,...(p.tags||[])].join(' ').toLowerCase();if(/\b(youth|kids?|children|toddler)\b/.test(s))return 'Youth';if(/\b(hats?|caps?|beanies?|headwear|trucker)\b/.test(s))return 'Headwear';if(/\b(pants|bottoms|joggers?|shorts|sweatpants|trousers)\b/.test(s))return 'Bottoms';if(/\b(outerwear|jackets?|hooded|hoodies?|sweatshirts?|fleeces?|vests?|pullovers?)\b/.test(s))return 'Outerwear';if(/\b(tops?|t-shirts?|tees?|shirts?|henleys?|polos?|long sleeve)\b/.test(s))return 'Tops';if(/\b(shop goods|accessories|stickers?|patches?|decals?|mugs?)\b/.test(s))return 'Shop Goods';return p.productType||''}
+async function go(name,id){
+  if(!titles[name])return;
+  current=name;const n=++generation;
+  $('#nav').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');
+  $('#heading').textContent=titles[name];$('#section-label').textContent=name==='edit'?'Catalog':'Shop management';
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===name?'page':'false'));
+  message();load();
+  try{
+    if(name==='dashboard'){
+      const counts=await api('counts');if(n!==generation)return;
+      view.innerHTML='<div class="metrics">'+['active','drafts','archived'].map(k=>'<article class="metric"><p>'+k[0].toUpperCase()+k.slice(1)+' products</p><strong>'+esc(counts[k].count)+(counts[k].precision==='AT_LEAST'?'+':'')+'</strong></article>').join('')+'</div>'+panel('Manage catalog','<p>Upload products, edit prices and images, or update stock at the correct Shopify location. New products start as drafts.</p><div class="actions"><button class="primary" data-jump="new">Add product</button><button data-jump="bulk">Bulk upload</button><button data-jump="products">Browse products</button></div>')+panel('Commerce','<p>View recent orders and discounts here. Use the Shopify admin for fulfillment, customer accounts and payment management.</p><div class="actions"><button data-jump="orders">Orders</button><button data-jump="discounts">Discounts</button><a href="https://admin.shopify.com/store/new-bedford" target="_blank" rel="noopener">Shopify Admin</a></div>');
+    }else if(['products','inventory','archive'].includes(name)){query='';statusFilter=name==='archive'?'ARCHIVED':'';products=[];selected.clear();cursor=null;await productList(n)}
+    else if(name==='new'){await getLocations();if(n!==generation)return;renderNew()}
+    else if(name==='bulk'){await getLocations();if(n!==generation)return;renderBulk()}
+    else if(name==='edit'){const [p]=await Promise.all([api('detail',{id}),getLocations()]);if(n!==generation)return;editor=p;renderEditor()}
+    else if(name==='orders'){query='';await renderOrders(n)}
+    else if(name==='discounts'){await renderDiscounts(n)}
+    else if(name==='settings'){const s=await api('settings');if(n!==generation)return;renderSettings(s)}
+  }catch(e){if(n===generation){view.innerHTML='<p class="empty">Could not load this section.</p>';message(e.message,true)}}
+}
+async function productList(n=generation,append=false){
+  const search=[statusFilter?'status:'+statusFilter:'',query.trim()].filter(Boolean).join(' ');
+  const data=await api('products',{query:search,after:append?cursor:null});
+  if(n!==generation)return;
+  products=append?[...products,...data.nodes]:data.nodes;cursor=data.pageInfo.hasNextPage?data.pageInfo.endCursor:null;
+  const inventory=current==='inventory';
+  view.innerHTML=panel(inventory?'Inventory by product':'Catalog',
+    '<form id="product-search" class="toolbar"><input type="search" name="q" aria-label="Search products" placeholder="Search products" value="'+esc(query)+'"><select name="status" aria-label="Filter status">'+[['','All statuses'],['ACTIVE','Active'],['DRAFT','Draft'],['ARCHIVED','Archived']].map(([v,l])=>'<option '+(statusFilter===v?'selected ':'')+'value="'+v+'">'+l+'</option>').join('')+'</select><button>Search</button><button type="button" data-jump="new">Add product</button></form>'+
+    (inventory?'':'<div class="toolbar"><label class="check"><input id="select-all" type="checkbox" '+(products.length&&products.every(p=>selected.has(p.id))?'checked':'')+'> Select displayed</label><button type="button" data-bulk-status="ACTIVE">Publish selected</button><button type="button" data-bulk-status="DRAFT">Set draft</button><button type="button" data-bulk-status="ARCHIVED">Archive selected</button></div>')+
+    '<div class="rows">'+(products.length?products.map(p=>'<article class="row">'+image(p)+'<div><h3>'+esc(p.title)+'</h3><p class="small">'+esc(p.productType||'Uncategorized')+' · <span class="badge '+esc(p.status.toLowerCase())+'">'+esc(p.status.toLowerCase())+'</span></p>'+(!inventory?'<label class="check"><input type="checkbox" data-select="'+esc(p.id)+'" '+(selected.has(p.id)?'checked':'')+'> Select</label>':'')+'</div><p class="price">'+money(p.priceRangeV2?.minVariantPrice?.amount,p.priceRangeV2?.minVariantPrice?.currencyCode)+'</p><p class="stock">'+esc(p.totalInventory??'Not tracked')+' in stock</p><button data-edit="'+esc(p.id)+'">'+(inventory?'Stock':'Edit')+'</button></article>').join(''):'<p class="empty">No matching Shopify products.</p>')+'</div>'+(cursor?'<div class="actions"><button data-more-products>Load more</button></div>':''));
+}
+function newFields(){return '<div class="field-grid"><label class="wide">Product name<input name="title" required maxlength="250"></label><label>Category<select required name="productType">'+typeOptions()+'</select></label><label>Vendor<input name="vendor" value="New Bedford Ship Supply"></label><label>Price (USD)<input name="price" type="number" min="0" step=".01" required></label><label>Inventory location<select name="locationId" required>'+locationOptions()+'</select></label><label>Sizes (comma separated)<input name="sizes" placeholder="S, M, L, XL"></label><label>Colors (comma separated)<input name="colors" placeholder="Navy, Red"></label><label>Initial stock per variant<input name="quantity" type="number" min="0" step="1" value="0" required></label><label>Tags (comma separated)<input name="tags"></label><label class="wide">Description<textarea name="description" rows="6"></textarea></label></div>'}
+function renderNew(){view.innerHTML=panel('Create a draft','<form id="new-form">'+newFields()+'<label class="upload">Product images (first image is cover)<input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" multiple></label><p class="small">All size and color combinations will be created. Verify stock and photos before publishing.</p><div class="actions"><button class="primary">Create draft in Shopify</button></div></form>')}
+async function upload(files,title){
+  const result=[];
+  if(files.length>30)throw new Error('Choose up to 30 images per product.');
+  for(const file of files){
+    if(file.size>20*1024*1024)throw new Error(file.name+' is over 20 MB.');
+    message('Uploading '+file.name+'…');
+    const mimeType=file.type||({'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp'}[file.name.split('.').pop().toLowerCase()]);
+    const t=await api('stage',{filename:file.name,mimeType});
+    const fd=new FormData();for(const p of t.parameters)fd.append(p.name,p.value);fd.append('file',file);
+    const r=await fetch(t.url,{method:'POST',body:fd});if(!r.ok)throw new Error('Shopify image upload failed: '+file.name);
+    result.push({originalSource:t.resourceUrl,alt:title});
+  }return result;
+}
+function values(form){return {title:formVal(form,'title'),productType:formVal(form,'productType'),vendor:formVal(form,'vendor'),price:formVal(form,'price'),locationId:formVal(form,'locationId'),sizes:split(formVal(form,'sizes')),colors:split(formVal(form,'colors')),quantity:formVal(form,'quantity'),tags:split(formVal(form,'tags')),descriptionHtml:description(formVal(form,'description'))}}
+function renderEditor(){
+  const p=editor;
+  view.innerHTML='<div class="editor-title"><div><h2>'+esc(p.title)+'</h2><p class="small">'+esc(p.status)+' · '+esc(p.handle)+'</p></div><a href="'+adminLink('products',p.id)+'" target="_blank" rel="noopener">Open in Shopify</a></div>'+
+  panel('Product information','<form id="details-form"><div class="field-grid"><label class="wide">Product name<input name="title" required maxlength="250" value="'+esc(p.title)+'"></label><label>Category<select name="productType" required>'+typeOptions(selectedCategory(p),true)+'</select></label><label>Vendor<input name="vendor" value="'+esc(p.vendor)+'"></label><label class="wide">Tags (comma separated)<input name="tags" value="'+esc((p.tags||[]).filter(t=>!/^NBSS_CATEGORY:/i.test(t)).join(', '))+'"></label><label class="wide">Product description (HTML retained)<textarea rows="7" name="descriptionHtml">'+esc(p.descriptionHtml)+'</textarea></label></div><div class="actions"><button class="primary">Save details</button></div></form>')+
+  panel('Publication','<p class="small">Active + Headless publishes this product to the NBSS sales channel. Draft and Archive change its Shopify status across sales channels. Update the website after changes.</p><div class="actions"><button class="primary" data-status="ACTIVE">Publish to Headless</button><button data-status="DRAFT">Set draft</button><button class="danger" data-status="ARCHIVED">Archive</button></div>')+
+  panel('Product photos','<div class="gallery">'+p.media.nodes.map(m=>'<figure>'+(m.preview?.image?.url?'<img src="'+safeUrl(m.preview.image.url)+'" alt="'+esc(m.alt||'Product image')+'">':'<div class="thumb">'+esc(m.status)+'</div>')+'<figcaption>'+esc(m.mediaContentType)+' · '+esc(m.status)+'</figcaption>'+(m.mediaContentType==='IMAGE'?'<button data-cover="'+esc(m.id)+'">Set as cover</button><button class="danger" data-detach="'+esc(m.id)+'">Remove from product</button>':'')+'</figure>').join('')+'</div><form id="photos-form"><label class="upload">Add photos<input name="photos" type="file" accept="image/*" multiple required></label><button class="primary">Upload photos</button></form><p class="small">Photo processing and reordering may take a moment. Refresh the product to check.</p><div class="actions"><button data-reload>Refresh photos</button></div>')+
+  panel('Variants and pricing','<form id="variant-form"><div class="scroll-table"><table class="variants"><thead><tr><th>Variant</th><th>Price</th><th>Compare at</th><th>SKU</th></tr></thead><tbody>'+p.variants.nodes.map(v=>'<tr data-variant="'+esc(v.id)+'"><td>'+esc(v.title)+'</td><td><input aria-label="'+esc(v.title)+' price" name="price" type="number" min="0" step=".01" value="'+esc(v.price)+'" required></td><td><input aria-label="'+esc(v.title)+' compare at price" name="compareAtPrice" min="0" step=".01" type="number" value="'+esc(v.compareAtPrice||'')+'"></td><td><input aria-label="'+esc(v.title)+' SKU" name="sku" value="'+esc(v.sku||'')+'"></td></tr>').join('')+'</tbody></table></div><div class="actions"><button class="primary">Save changed variants</button></div></form>'+
+    (!p.options.some(o=>o.name==='Title')?'<details class="settings-help"><summary>Add a variant</summary><form id="add-variant-form"><div class="field-grid">'+p.options.map(o=>'<label>'+esc(o.name)+'<input data-option="'+esc(o.name)+'" required placeholder="Enter option value"></label>').join('')+'<label>Price<input name="price" type="number" min="0" step=".01" required></label><label>SKU<input name="sku"></label></div><div class="actions"><button>Add variant</button></div><p class="small">For changing option structure or deleting variants, use Shopify Admin.</p></form></details>':'<p class="small">Use Shopify Admin to add options to a single-variant product.</p>'))+
+  panel('Location inventory','<form id="location-form" class="toolbar"><label>Location<select name="locationId" required><option value="">Choose location</option>'+locationOptions()+'</select></label><button>Load stock</button></form><div id="stock-editor"><p class="small">Choose a location to see and change available units. Stock is never overwritten from the product editor.</p></div>');
+}
+let inventoryLocation='';
+async function loadStock(locationId){
+  inventoryLocation=locationId;locationLevels=[];
+  const ids=editor.variants.nodes.map(v=>v.inventoryItem?.id).filter(Boolean);
+  for(let i=0;i<ids.length;i+=100)locationLevels.push(...await api('inventory',{locationId,ids:ids.slice(i,i+100)}));
+  $('#stock-editor').innerHTML='<form id="stock-form"><div class="scroll-table"><table class="variants"><thead><tr><th>Variant</th><th>Current available</th><th>New available</th></tr></thead><tbody>'+editor.variants.nodes.map(v=>{const level=locationLevels.find(l=>l?.id===v.inventoryItem?.id);const qty=level?.inventoryLevel?.quantities?.find(q=>q.name==='available')?.quantity;return '<tr><td>'+esc(v.title)+'</td><td>'+esc(qty??'Not stocked here')+'</td><td>'+(qty!=null&&level.tracked?'<input data-stock="'+esc(level.id)+'" data-previous="'+qty+'" aria-label="'+esc(v.title)+' available quantity" type="number" min="0" step="1" value="'+Math.max(qty,0)+'" required>':'<span class="small">Manage activation in Shopify</span>')+'</td></tr>'}).join('')+'</tbody></table></div><div class="actions"><button class="primary">Save changed stock</button></div></form>';
+}
+function inferType(clue){return selectedCategory({title:clue,productType:'',tags:[]})||''}
+function ingest(files){
+  const map=new Map(bulkGroups.map(g=>[g.key,g]));
+  for(const f of files){
+    const base=f.name.replace(/\.[^.]+$/,'');
+    const m=/^(.+?)_([^_]+)_([^_]+)_\$?([\d.]+)_(\d+)$/.exec(base);
+    const key=m?m.slice(1,5).join('_').toLowerCase():base.replace(/[_ -]\d+$/,'').toLowerCase();
+    if(!map.has(key))map.set(key,{key,title:m?m[1]:base.replace(/[_ -]\d+$/,'').replace(/_/g,' '),type:inferType(m?m[2]:base),colors:m?m[3]:'',price:m?m[4]:'',sizes:'',quantity:'0',files:[],state:'Ready to review'});
+    const g=map.get(key);if(g.created)continue;
+    if(!g.files.some(x=>x.file.name===f.name&&x.file.size===f.size))g.files.push({file:f,order:m?Number(m[5]):g.files.length+1});
+    g.files.sort((a,b)=>a.order-b.order);
+  }
+  bulkGroups=[...map.values()];
+}
+function captureBulk(){document.querySelectorAll('[data-group]').forEach(element=>{const g=bulkGroups[Number(element.dataset.group)];if(!g||g.created)return;for(const input of element.querySelectorAll('[data-field]'))g[input.dataset.field]=input.value})}
+function renderBulk(){
+  view.innerHTML=panel('Bulk product intake','<p>Use <strong>Product name_garment type_Color_$Price_photo number.jpg</strong> to group photos automatically. Review each product before uploading. All products are saved as drafts.</p><label class="upload">Choose product photos<input id="bulk-files" type="file" accept="image/*" multiple></label><div class="field-grid"><label>Stock location<select id="bulk-location">'+locationOptions()+'</select></label><label>Apply sizes to all<input id="bulk-sizes" placeholder="S, M, L, XL"></label><label>Apply price to all<input id="bulk-price" type="number" min="0" step=".01"></label><label>Apply stock per variant<input id="bulk-qty" type="number" min="0"></label></div><div class="actions"><button id="bulk-apply">Apply shared values</button><button id="bulk-reset">Clear queue</button></div>')+
+    panel('Review '+bulkGroups.length+' products',bulkGroups.length?bulkGroups.map((g,i)=>'<article class="bulk-card" data-group="'+i+'"><h3>'+esc(g.title)+'</h3><p class="small">'+esc(g.state)+' · '+g.files.length+' photos</p>'+(g.created?'<button data-edit="'+esc(g.created)+'">Open draft</button>':'<div class="field-grid"><label>Product name<input data-field="title" value="'+esc(g.title)+'"></label><label>Category<select data-field="type">'+typeOptions(g.type)+'</select></label><label>Price<input data-field="price" type="number" min="0" step=".01" value="'+esc(g.price)+'"></label><label>Sizes<input data-field="sizes" value="'+esc(g.sizes)+'"></label><label>Colors<input data-field="colors" value="'+esc(g.colors)+'"></label><label>Stock per variant<input data-field="quantity" type="number" min="0" step="1" value="'+esc(g.quantity)+'"></label></div><p class="small">'+g.files.map(x=>esc(x.file.name)).join('<br>')+'</p><div class="actions"><button data-remove-group="'+i+'">Remove from queue</button></div>')+'</article>').join('')+'<div class="actions"><button id="bulk-create" class="primary">Upload reviewed drafts</button></div>':'<p class="empty">Choose images to start.</p>');
+}
+async function bulkCreate(button){
+  captureBulk();const locationId=$('#bulk-location').value;
+  if(!locationId)throw new Error('Choose an inventory location.');
+  const ready=bulkGroups.filter(g=>!g.created);if(!ready.length)throw new Error('No remaining drafts to upload.');
+  for(const g of ready)if(!g.title.trim()||!categories.includes(g.type)||g.price===''||Number(g.price)<0||!Number.isInteger(Number(g.quantity))||Number(g.quantity)<0)throw new Error('Review required fields for '+g.title+'.');
+  if(!confirm('Create '+ready.length+' draft products in Shopify?'))return;
+  let done=0,failed=0;
+  const inputs=[...view.querySelectorAll('input,select,button')];inputs.forEach(x=>x.disabled=true);
+  try{for(const g of ready){try{
+    message('Creating '+g.title+' ('+(done+failed+1)+' of '+ready.length+')…');
+    const media=await upload(g.files.map(x=>x.file),g.title);
+    const p=await api('create',{title:g.title,productType:g.type,vendor:'New Bedford Ship Supply',price:g.price,sizes:split(g.sizes),colors:split(g.colors),quantity:g.quantity,locationId,media});
+    g.created=p.id;g.state='Draft created';done++;
+  }catch(e){g.state='Failed: '+e.message;failed++;}}}
+  finally{renderBulk();message(done+' drafts created. '+failed+' failed. Check Shopify before retrying any uncertain request.',failed>0)}
+}
+let orderCursor=null,orderRows=[];
+async function renderOrders(n=generation,append=false){
+  const result=await api('orders',{query,after:append?orderCursor:null});if(n!==generation)return;
+  orderRows=append?orderRows.concat(result.nodes):result.nodes;orderCursor=result.pageInfo.hasNextPage?result.pageInfo.endCursor:null;
+  view.innerHTML=panel('Recent orders','<form id="orders-search" class="toolbar"><input name="q" value="'+esc(query)+'" placeholder="Search order name or Shopify filter" aria-label="Search orders"><button>Search</button></form>'+orderRows.map(o=>'<div class="list-row"><div><h3>'+esc(o.name)+'</h3><p class="small">'+esc(new Date(o.createdAt).toLocaleDateString())+' · '+money(o.totalPriceSet.shopMoney.amount,o.totalPriceSet.shopMoney.currencyCode)+'</p></div><span class="small">'+esc(o.displayFinancialStatus)+' / '+esc(o.displayFulfillmentStatus)+'</span><a href="'+adminLink('orders',o.id)+'" target="_blank" rel="noopener">Manage order</a></div>').join('')+(!orderRows.length?'<p class="empty">No orders returned.</p>':'')+(orderCursor?'<div class="actions"><button data-more-orders>Load more</button></div>':'')+'<p class="small settings-help">Shopify may limit access to orders from the most recent 60 days.</p>');
+}
+let discountCursor=null,discountRows=[];
+async function renderDiscounts(n=generation,append=false){
+  const result=await api('discounts',{after:append?discountCursor:null});if(n!==generation)return;
+  discountRows=append?discountRows.concat(result.nodes):result.nodes;discountCursor=result.pageInfo.hasNextPage?result.pageInfo.endCursor:null;
+  view.innerHTML=panel('Create percentage code','<form id="discount-form"><div class="field-grid"><label>Code<input name="code" required></label><label>Percent off<input name="percent" type="number" min="1" max="100" required></label><label>Expiration (optional)<input type="datetime-local" name="endsAt"></label><label>Usage limit (optional)<input name="limit" type="number" min="1" step="1"></label><label class="check"><input type="checkbox" name="once"> Once per customer</label></div><div class="actions"><button class="primary">Create discount</button></div></form>')+panel('Discounts',discountRows.map(d=>'<div class="list-row"><div><h3>'+esc(d.discount?.title||'Other discount type')+'</h3><p class="small">'+esc(d.discount?.codes?.nodes[0]?.code||'Automatic or other discount')+'</p></div><span class="small">'+esc(d.discount?.status||'View in Shopify')+'</span><a href="'+adminLink('discounts',d.id)+'" target="_blank" rel="noopener">Manage</a></div>').join('')+(!discountRows.length?'<p class="empty">No discounts found.</p>':'')+(discountCursor?'<div class="actions"><button data-more-discounts>Load more</button></div>':''));
+}
+function renderSettings(s){
+  const picked=s.configuredPublication||publication||(s.publications.filter(p=>p.headless).length===1?s.publications.find(p=>p.headless).id:'');
+  view.innerHTML=panel('Shopify connection','<p>Connected to '+esc(s.domain)+'</p><form id="settings-form"><label class="settings-help">Publishing channel<select name="publication" '+(s.configuredPublication?'disabled':'')+'><option value="">Automatic Headless detection</option>'+s.publications.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===picked?'selected':'')+'>'+esc(p.name)+(p.headless?' (Headless)':'')+'</option>').join('')+'</select></label><p class="small">Choose the publication belonging to the existing NBSS Headless storefront. '+(s.configuredPublication?'The Vercel variable overrides this setting.':'This selection is saved on this browser.')+'</p><div class="actions"><button '+(s.configuredPublication?'disabled':'')+'>Save selection</button></div></form>')+panel('Website refresh','<p>'+ (s.deployReady?'Production deploy hook is configured.':'Production deploy hook is not configured. Add NBSS_DEPLOY_HOOK_URL to Vercel.')+'</p><p class="settings-help">The existing storefront is generated from Shopify during deployment. Updates become public when the new production build completes. Use Update website after finishing a batch of changes.</p>');
+}
+$('#login-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.target,button=form.querySelector('button');button.disabled=true;$('#login-error').textContent='Signing in…';try{await api('login',{username:formVal(form,'username'),password:formVal(form,'password')});form.reset();$('#login-error').textContent='';showApp()}catch(e){$('#login-error').textContent=e.message}finally{button.disabled=false}});
+$('#logout').onclick=async()=>{try{await api('logout')}finally{showLogin()}};
+$('#menu').onclick=()=>{const open=$('#nav').classList.toggle('open');$('#menu').setAttribute('aria-expanded',String(open))};
+$('#sync').onclick=()=>run($('#sync'),async()=>{if(!confirm('Refresh the public NBSS website from Shopify?'))return;await api('deploy');message('Production rebuild queued. Give Vercel time to finish before checking the public website.')});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.view||b.dataset.jump){go(b.dataset.view||b.dataset.jump);return}
+  if(b.dataset.edit){go('edit',b.dataset.edit);return}
+  if(b.hasAttribute('data-more-products'))run(b,()=>productList(generation,true));
+  if(b.hasAttribute('data-more-orders'))run(b,()=>renderOrders(generation,true));
+  if(b.hasAttribute('data-more-discounts'))run(b,()=>renderDiscounts(generation,true));
+  if(b.hasAttribute('data-reload'))run(b,()=>go('edit',editor.id));
+  if(b.dataset.status)run(b,async()=>{if(!confirm('Change '+editor.title+' to '+b.dataset.status+'? This changes Shopify product status.'))return;await api('publication',{id:editor.id,status:b.dataset.status,publication});await go('edit',editor.id);message('Product status updated. Refresh website when ready.')});
+  if(b.dataset.bulkStatus)run(b,async()=>{if(!selected.size)throw new Error('Select products first.');if(!confirm('Change '+selected.size+' products to '+b.dataset.bulkStatus+'?'))return;let done=0;try{for(const id of selected){await api('publication',{id,status:b.dataset.bulkStatus,publication});done++}}catch(e){throw new Error(done+' products updated before an error: '+e.message)}selected.clear();await productList();message(done+' products updated. Refresh website when ready.')});
+  if(b.dataset.detach)run(b,async()=>{if(!confirm('Remove this photo from the product?'))return;await api('detach',{id:editor.id,mediaId:b.dataset.detach});await go('edit',editor.id);message('Photo removed from this product.')});
+  if(b.dataset.cover)run(b,async()=>{await api('cover',{id:editor.id,mediaId:b.dataset.cover});message('Cover photo reorder requested. Refresh photos after processing.')});
+  if(b.id==='bulk-apply'){captureBulk();const sizes=$('#bulk-sizes').value,price=$('#bulk-price').value,qty=$('#bulk-qty').value;for(const g of bulkGroups.filter(g=>!g.created)){if(sizes)g.sizes=sizes;if(price!=='')g.price=price;if(qty!=='')g.quantity=qty}renderBulk()}
+  if(b.id==='bulk-reset'&&confirm('Clear the upload queue? Created Shopify drafts will not be deleted.')){bulkGroups=[];renderBulk()}
+  if(b.dataset.removeGroup!==undefined){captureBulk();bulkGroups.splice(Number(b.dataset.removeGroup),1);renderBulk()}
+  if(b.id==='bulk-create')run(b,()=>bulkCreate(b))
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.dataset.select){if(el.checked)selected.add(el.dataset.select);else selected.delete(el.dataset.select)}
+  if(el.id==='select-all'){for(const p of products){if(el.checked)selected.add(p.id);else selected.delete(p.id)}view.querySelectorAll('[data-select]').forEach(x=>x.checked=el.checked)}
+  if(el.id==='bulk-files'){captureBulk();ingest([...el.files]);renderBulk()}
+});
+document.addEventListener('submit',e=>{
+  const f=e.target;if(!f.id||f.id==='login-form')return;e.preventDefault();
+  run(e.submitter||f.querySelector('button'),async()=>{
+    if(f.id==='product-search'){query=formVal(f,'q');statusFilter=formVal(f,'status');selected.clear();await productList()}
+    if(f.id==='new-form'){const data=values(f);data.media=await upload([...f.elements.photos.files],data.title);const p=await api('create',data);await go('edit',p.id);message('Draft created in Shopify. Review it before publishing.')}
+    if(f.id==='details-form'){await api('save',{id:editor.id,title:formVal(f,'title'),productType:formVal(f,'productType'),vendor:formVal(f,'vendor'),tags:split(formVal(f,'tags')),descriptionHtml:formVal(f,'descriptionHtml')});await go('edit',editor.id);message('Product details saved.')}
+    if(f.id==='photos-form'){const media=await upload([...f.elements.photos.files],editor.title);await api('attach',{id:editor.id,media});await go('edit',editor.id);message('Images attached. Shopify may still be processing them.')}
+    if(f.id==='variant-form'){const variants=[...f.querySelectorAll('[data-variant]')].map(row=>({id:row.dataset.variant,price:row.querySelector('[name=price]').value,compareAtPrice:row.querySelector('[name=compareAtPrice]').value,sku:row.querySelector('[name=sku]').value})).filter(v=>{const old=editor.variants.nodes.find(x=>x.id===v.id);return Number(v.price)!==Number(old.price)||String(v.compareAtPrice||'')!==String(old.compareAtPrice||'')||v.sku!==(old.sku||'')});if(!variants.length)throw new Error('No variant changes to save.');for(let i=0;i<variants.length;i+=100)await api('variants',{id:editor.id,variants:variants.slice(i,i+100)});await go('edit',editor.id);message('Variant prices and SKUs saved.')}
+    if(f.id==='add-variant-form'){await api('addVariant',{id:editor.id,price:formVal(f,'price'),sku:formVal(f,'sku'),optionValues:[...f.querySelectorAll('[data-option]')].map(el=>({optionName:el.dataset.option,name:el.value}))});await go('edit',editor.id);message('Variant created. Set location inventory in Shopify if not stocked.')}
+    if(f.id==='location-form'){await loadStock(formVal(f,'locationId'))}
+    if(f.id==='stock-form'){const quantities=[...f.querySelectorAll('[data-stock]')].map(x=>({inventoryItemId:x.dataset.stock,previous:Number(x.dataset.previous),quantity:Number(x.value)})).filter(x=>x.quantity!==x.previous);if(!quantities.length)throw new Error('No stock changes to save.');if(!confirm('Set available stock at the selected location for '+quantities.length+' variants?'))return;for(let i=0;i<quantities.length;i+=100)await api('setInventory',{locationId:inventoryLocation,quantities:quantities.slice(i,i+100)});await loadStock(inventoryLocation);message('Location stock saved.')}
+    if(f.id==='orders-search'){query=formVal(f,'q');await renderOrders()}
+    if(f.id==='discount-form'){const code=formVal(f,'code'),percent=formVal(f,'percent');if(!confirm('Create '+code+' for '+percent+'% off eligible purchases?'))return;const end=formVal(f,'endsAt');await api('discountCreate',{code,percent,endsAt:end?new Date(end).toISOString():undefined,limit:formVal(f,'limit'),once:f.elements.once.checked});await renderDiscounts();message('Discount created in Shopify.')}
+    if(f.id==='settings-form'){publication=formVal(f,'publication');try{localStorage.setItem('nbss_admin_publication',publication)}catch{}message('Publication selection saved.')}
+  });
+});
+api('session').then(showApp).catch(()=>showLogin());

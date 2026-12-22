@@ -21,6 +21,9 @@ const productFields = `handle title description productType tags createdAt optio
 function category(product) {
   const text = [product.productType, product.title, ...product.tags].join(' ').toLowerCase();
   if (/\b(youth|toddler|kids?|children|boys|girls|infant)\b/.test(text)) return 5;
+  const assigned = product.tags.find(tag => /^NBSS_CATEGORY:/i.test(tag));
+  const assignedCategory = {'tops':1,'outerwear':2,'bottoms':3,'headwear':4,'youth':5,'shop goods':6}[assigned?.split(':').slice(1).join(':').toLowerCase()];
+  if (assignedCategory) return assignedCategory;
   if (/\b(hats?|headwear|caps?|beanies?|snapbacks?|trucker|watch cap|bucket hat|balaclava|visors?)\b/.test(text)) return 4;
   if (/\b(pants|bottoms|joggers?|shorts|sweatpants|trousers|jeans|leggings)\b/.test(text)) return 3;
   if (/\b(outerwear|jackets?|hooded|hoodies?|sweatshirts?|fleeces?|vests?|zip|pullovers?|windbreakers?)\b/.test(text)) return 2;
@@ -103,3 +106,4 @@ export async function checkoutUrl(config, entries) {
   }
   return cartCreate.cart.checkoutUrl;
 }
+

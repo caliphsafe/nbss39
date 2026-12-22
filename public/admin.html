@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>NBSS | Staff Admin</title>
+<link rel="icon" href="/images/nbss-logo.png">
+<link rel="stylesheet" href="/admin-assets/admin.css">
+<script type="module" src="/admin-assets/admin.js"></script>
+</head>
+<body>
+<main id="login" class="login">
+  <div class="login-photo"><img src="/images/2021_03_nbss_1634.jpg" alt="New Bedford Ship Supply on Front Street"></div>
+  <form id="login-form" class="login-form">
+    <img class="brand" src="/images/nbss-logo.png" alt="New Bedford Ship Supply">
+    <h1>Staff sign-in</h1>
+    <p>Manage the NBSS shop and catalog.</p>
+    <label>Username<input name="username" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary" type="submit">Sign in</button>
+    <p id="login-error" role="status" class="message"></p>
+    <a href="/">Return to storefront</a>
+  </form>
+</main>
+<div id="app" hidden>
+<header class="top"><button type="button" id="menu" aria-label="Toggle management navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a href="/admin"><img class="brand" src="/images/nbss-logo.png" alt="New Bedford Ship Supply"></a><span>Staff Admin</span><a class="store-link" href="/" target="_blank" rel="noopener">View store</a><button id="logout" type="button">Sign out</button></header>
+<div class="workspace">
+<aside id="nav" aria-label="Staff navigation">
+<nav><button data-view="dashboard">Overview</button><button data-view="products">Products</button><button data-view="new">Add product</button><button data-view="bulk">Bulk upload</button><button data-view="inventory">Inventory</button><button data-view="orders">Orders</button><button data-view="discounts">Discounts</button><button data-view="archive">Archive</button><button data-view="settings">Settings</button></nav>
+<div class="side-bottom"><p>Shopify is the source of truth.</p><a href="https://admin.shopify.com/store/new-bedford" target="_blank" rel="noopener">Open Shopify Admin</a></div>
+</aside>
+<main id="main">
+<div class="page-heading"><div><p class="kicker" id="section-label">Shop management</p><h1 id="heading">Overview</h1></div><button id="sync" class="primary" type="button">Update website</button></div>
+<div id="sync-note" class="notice">Save changes to Shopify, then select Update website when ready to refresh the online catalog.</div>
+<p class="message" id="message" role="status" aria-live="polite"></p>
+<section id="view" aria-label="Management tools"></section>
+</main>
+</div>
+</div>
+</body>
+</html>
