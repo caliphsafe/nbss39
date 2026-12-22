@@ -724,22 +724,21 @@ function refreshPurchaseForm(form, changedField = null) {
         : '';
   }
 
+  // Update the selected variant price.
+
+  const displayPrice = preview
+    ? currency.format(preview.price)
+    : (product.from ? 'From ' : '') +
+      currency.format(product.price);
+
+  const productLayout = form.closest(
+    '.product-detail-layout'
+  );
+
   const variantPrice = form.querySelector(
     '.variant-price'
   );
 
-  if (variantPrice) {
-    variantPrice.textContent = preview
-      ? currency.format(preview.price)
-      : '';
-
-    variantPrice.hidden =
-      !preview ||
-      Boolean(
-        form.closest('.product-order') &&
-        preview.price === product.price
-      );
-  }
 
   // Update the selected variant price.
 
