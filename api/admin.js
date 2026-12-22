@@ -1,7 +1,33 @@
 import {randomUUID} from 'node:crypto';
-import {views,colorOption,colorKey,photoLabel,parsePhotoLabel,defaultColorTag} from '../photo-labels.js';
-import {configurationIssues,validCredentials,sessionCookie,clearCookie,authenticated} from '../server/admin-auth.js';
-import {gql,mutation,publications,publicationId,adminConfigured,domain} from '../server/shopify-admin.js';
+
+import {
+  views,
+  colorOption,
+  colorKey,
+  photoLabel,
+  parsePhotoLabel,
+  defaultColorTag,
+  disabledColorTag,
+  disabledColors,
+  isColorEnabled
+} from '../photo-labels.js';
+
+import {
+  configurationIssues,
+  validCredentials,
+  sessionCookie,
+  clearCookie,
+  authenticated
+} from '../server/admin-auth.js';
+
+import {
+  gql,
+  mutation,
+  publications,
+  publicationId,
+  adminConfigured,
+  domain
+} from '../server/shopify-admin.js';
 
 const types=['Tops','Outerwear','Headwear','Bottoms','Shop Goods','Youth'];
 const id=(v,type)=>{if(typeof v!=='string'||!new RegExp('^gid://shopify/'+type+'/[0-9]+$').test(v))throw new Error('Invalid '+type+' ID.');return v};
@@ -157,14 +183,160 @@ const actions={
     const {active,drafts,archived}=await gql('{active:productsCount(query:"status:active"){count precision} drafts:productsCount(query:"status:draft"){count precision} archived:productsCount(query:"status:archived"){count precision}}');
     return {active,drafts,archived};
   },
-  async detail(b){
-    const productId=id(b.id,'Product');
-    const data=await gql(`query Product($id:ID!){product(id:$id){${productFields} options{name optionValues{id name}} media(first:100){nodes{${mediaFields}} pageInfo{hasNextPage endCursor}} variants(first:100){nodes{${variantFields}} pageInfo{hasNextPage endCursor}}}}`,{id:productId});
-    const p=data.product;if(!p)throw new Error('Product not found.');
-    for(const [field,fields] of [['variants',variantFields],['media',mediaFields]]) {
-      let page=p[field];
-      while(page.pageInfo.hasNextPage){page=(await gql(`query More($id:ID!,$after:String!){product(id:$id){${field}(first:100,after:$after){nodes{${fields}} pageInfo{hasNextPage endCursor}}}}`,{id:productId,after:page.pageInfo.endCursor})).product[field];p[field].nodes.push(...page.nodes)}
+   async detail(b) {
+    const productId = id(b.id, 'Product');
+
+    const data = await gql(
+      `query Product($id: ID!) {
+        product(id: $id) {
+          ${productFields}
+
+          options {
+            name
+            optionValues {
+              id
+              name
+            }
+          }
+
+          media(first: 100) {
+            nodes {
+              ${mediaFields}
+            }
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
+          }
+
+          variants(first: 100) {
+            nodes {
+              ${variantFields}
+            }
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
+          }
+        }
+      }`,
+      { id: productId }
+    );
+
+    const p = data.product;
+
+    if (!p) {
+      throw new Error('Product not found.');
     }
+
+    for (const [field, fields] of [
+      ['variants', variantFields],
+      ['media', mediaFields]
+    ]) {
+      let page = p[field];
+
+      while (page.pageInfo.hasNextPage) {
+        const next = await gql(
+          `query More($id: ID!, $after: String!) {
+            product(id: $id) {
+              ${field}(first: 100, after: $after) {
+                nodes {
+                  ${fields}
+                }
+                pageInfo {
+                  hasNextPage
+                  endCursor
+                }
+              }
+            }
+          }`,
+          {
+            id: productId,
+            after: page.pageInfo.endCursor
+          }
+        );
+
+        page = next.product[field];
+
+        p[field].nodes.push(...page.nodes);
+      }
+    }
+
+    const tags = p.tags || [];
+
+    const colorOptions =
+      p.options.find(option =>
+        colorOption(option.name)
+      )?.optionValues || [];
+
+    p.disabledColors = disabledColors(tags);
+
+    p.colorAvailability = colorOptions.map(option => {
+      const color = option.name;
+
+      const matchingVariants =
+        p.variants.nodes.filter(variant =>
+          variant.selectedOptions.some(selected =>
+            colorOption(selected.name) &&
+            colorKey(selected.value) === colorKey(color)
+          )
+        );
+
+      const enabled = isColorEnabled(color, tags);
+
+      const sizes = matchingVariants.map(variant => {
+        const size = variant.selectedOptions.find(
+          selected => /^size$/i.test(selected.name)
+        )?.value || 'One Size';
+
+        const rawQuantity = variant.inventoryQuantity;
+
+        const quantity =
+          rawQuantity == null
+            ? null
+            : Number(rawQuantity);
+
+        const tracked =
+          variant.inventoryItem?.tracked !== false;
+
+        const inStock = tracked
+          ? quantity !== null && quantity > 0
+          : true;
+
+        return {
+          id: variant.id,
+          size,
+          quantity,
+          tracked,
+          inStock,
+          available: enabled && inStock
+        };
+      });
+
+      const totalInventory = sizes.reduce(
+        (total, size) =>
+          total + Math.max(0, size.quantity || 0),
+        0
+      );
+
+      const hasStock = sizes.some(
+        size => size.inStock
+      );
+
+      return {
+        color,
+        enabled,
+        hasStock,
+        visible: enabled && hasStock,
+        totalInventory,
+        availableSizes: sizes.filter(
+          size => size.available
+        ).length,
+        totalSizes: sizes.length,
+        sizes
+      };
+    });
+
     return p;
   },
   async locations(){
@@ -181,18 +353,165 @@ const actions={
     if(!result.product?.id)throw new Error('Shopify did not return the new product ID.');
     return result.product;
   },
-  async save(b){
-    const product={id:id(b.id,'Product'),...productData(b,true)};
-    if(Object.hasOwn(b,'defaultColor')){
-      const current=await photoProduct(product.id);
-      const color=validColor(current,b.defaultColor);
-      product.tags=product.tags.filter(t=>!t.toUpperCase().startsWith(defaultColorTag));
-      if(color)product.tags.push(defaultColorTag+color);
+   async save(b) {
+    const product = {
+      id: id(b.id, 'Product'),
+      ...productData(b, true)
+    };
+
+    const current = await photoProduct(product.id);
+
+    const currentTags = current.tags || [];
+
+    // Preserve existing color settings unless
+    // the administrator explicitly changes them.
+
+    const protectedPrefixes = [
+      defaultColorTag,
+      disabledColorTag
+    ];
+
+    product.tags = product.tags.filter(tag =>
+      !protectedPrefixes.some(prefix =>
+        tag.toUpperCase().startsWith(prefix)
+      )
+    );
+
+    product.tags.push(
+      ...currentTags.filter(tag =>
+        protectedPrefixes.some(prefix =>
+          tag.toUpperCase().startsWith(prefix)
+        )
+      )
+    );
+
+    // Save the preferred default color.
+
+    if (Object.hasOwn(b, 'defaultColor')) {
+      const color = validColor(
+        current,
+        b.defaultColor
+      );
+
+      product.tags = product.tags.filter(tag =>
+        !tag.toUpperCase().startsWith(
+          defaultColorTag
+        )
+      );
+
+      if (color) {
+        product.tags.push(
+          defaultColorTag + color
+        );
+      }
     }
-    // Keep the original Shopify product type so existing automated collections keep working.
+
+    // Save manually enabled and disabled colors.
+
+    if (Object.hasOwn(b, 'colorAvailability')) {
+      if (!Array.isArray(b.colorAvailability)) {
+        throw new Error(
+          'Invalid color availability settings.'
+        );
+      }
+
+      if (b.colorAvailability.length > 250) {
+        throw new Error(
+          'Too many color availability settings.'
+        );
+      }
+
+      const disabled = new Set(
+        disabledColors(currentTags)
+      );
+
+      for (const setting of b.colorAvailability) {
+        if (
+          !setting ||
+          typeof setting.color !== 'string' ||
+          typeof setting.enabled !== 'boolean'
+        ) {
+          throw new Error(
+            'Invalid color availability setting.'
+          );
+        }
+
+        const color = validColor(
+          current,
+          setting.color
+        );
+
+        if (!color) {
+          throw new Error(
+            'Choose an existing product color.'
+          );
+        }
+
+        const key = colorKey(color);
+
+        if (setting.enabled) {
+          disabled.delete(key);
+        } else {
+          disabled.add(key);
+        }
+      }
+
+      product.tags = product.tags.filter(tag =>
+        !tag.toUpperCase().startsWith(
+          disabledColorTag
+        )
+      );
+
+      for (const color of disabled) {
+        product.tags.push(
+          disabledColorTag + color
+        );
+      }
+    }
+
+    // Remove duplicate tags.
+
+    product.tags = [...new Set(product.tags)];
+
+    // Preserve the original Shopify product type
+    // so automated collections continue working.
+
     delete product.productType;
-    const result=await mutation('mutation Save($product:ProductUpdateInput!){productUpdate(product:$product){product{id title handle status} userErrors{field message}}}',{product},'productUpdate');
-    return result.product;
+
+    const result = await mutation(
+      `mutation Save(
+        $product: ProductUpdateInput!
+      ) {
+        productUpdate(product: $product) {
+          product {
+            id
+            title
+            handle
+            status
+            tags
+          }
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+      { product },
+      'productUpdate'
+    );
+
+    if (!result.product?.id) {
+      throw new Error(
+        'Shopify did not confirm the product update.'
+      );
+    }
+
+    return {
+      ...result.product,
+      disabledColors: disabledColors(
+        result.product.tags || []
+      )
+    };
   },
   async variants(b){
     const productId=id(b.id,'Product');
