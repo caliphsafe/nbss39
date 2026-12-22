@@ -450,6 +450,17 @@
   }
 
 }
+/* Standardize admin color name capitalization */
+
+.color-availability-name {
+  text-transform: capitalize;
+}
+
+#details-form select[name="defaultColor"],
+#details-form select[name="defaultColor"] option,
+select[data-photo-color] {
+  text-transform: capitalize;
+}
 
 /* END NBSS ADMIN - COLOR AVAILABILITY */
 
