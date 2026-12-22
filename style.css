@@ -670,5 +670,13 @@ input:focus-visible + span {
 
 }
 
+/* Standardize product color name capitalization */
+
+.selected-color-name,
+.purchase-form .color-choice span {
+  text-transform: capitalize;
+}
+
+
 /* END NBSS STOREFRONT - PRODUCT AVAILABILITY */
 
