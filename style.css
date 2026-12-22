@@ -343,3 +343,332 @@ textarea { resize:vertical }
   .mobile-purchase { position:fixed;inset:auto 0 0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--paper);border-top:1px solid var(--line);padding:8px var(--edge) max(8px,env(safe-area-inset-bottom));font-weight:700 }
   body:has(dialog[open]) .mobile-purchase { display:none }
 }
+
+/* ==========================================
+   NBSS STOREFRONT - PRODUCT AVAILABILITY
+   ========================================== */
+
+
+/* Color selection */
+
+.purchase-form .color-picker legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.selected-color-name {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.purchase-form .color-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.purchase-form .color-choice {
+  position: relative;
+  cursor: pointer;
+}
+
+.purchase-form .color-choice span {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  background: transparent;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.purchase-form .color-choice:hover span {
+  border-color: var(--navy);
+}
+
+.purchase-form .color-choice input:checked + span {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--paper);
+}
+
+
+/* Available size options */
+
+.purchase-form .size-choice {
+  position: relative;
+  cursor: pointer;
+}
+
+.purchase-form .size-choice span {
+  min-width: 46px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.purchase-form .size-choice:hover
+input:not(:disabled) + span {
+  border-color: var(--navy);
+}
+
+.purchase-form .size-choice
+input:checked:not(:disabled) + span {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--paper);
+}
+
+
+/* Sold-out and unavailable sizes */
+
+.purchase-form .size-choice.is-unavailable,
+.purchase-form .size-choice:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.purchase-form .size-choice.is-unavailable span,
+.purchase-form .size-choice input:disabled + span {
+  background: #f1f2f3;
+  border-color: #d9dee2;
+  color: #777f87;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.purchase-form .size-choice.is-unavailable:hover span,
+.purchase-form .size-choice input:disabled + span:hover {
+  background: #f1f2f3;
+  border-color: #d9dee2;
+  color: #777f87;
+}
+
+.size-availability-note {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #69737d;
+}
+
+
+/* Product stock messages */
+
+.product-stock-message {
+  padding: 16px;
+  margin: 12px 0;
+  background: var(--wash);
+  border: 1px solid var(--line);
+}
+
+.product-stock-message .stock-status {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.product-stock-message .stock-status.sold-out {
+  color: var(--red);
+}
+
+.product-stock-message p:last-child {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #69737d;
+}
+
+
+/* Sold-out product cards */
+
+.product-card.is-sold-out .product-note,
+.product-note.sold-out-note {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.product-card.is-sold-out .quick-trigger {
+  cursor: not-allowed;
+  background: var(--paper);
+  color: #69737d;
+  border-color: var(--line);
+  opacity: 1;
+}
+
+
+/* Purchase button states */
+
+.purchase-form .purchase-button:disabled,
+.mobile-purchase .button:disabled {
+  background: #e3e6e9;
+  border-color: #d9dee2;
+  color: #69737d;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.purchase-form .purchase-button:disabled:hover,
+.mobile-purchase .button:disabled:hover {
+  background: #e3e6e9;
+  border-color: #d9dee2;
+  color: #69737d;
+}
+
+.purchase-form.is-sold-out .purchase-button {
+  width: 100%;
+}
+
+.product-detail.is-sold-out .mobile-purchase {
+  display: none !important;
+}
+
+
+/* Quantity controls */
+
+.purchase-form input[name="quantity"]:disabled {
+  background: #f1f2f3;
+  color: #69737d;
+  cursor: not-allowed;
+}
+
+.purchase-form .purchase-status {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.purchase-form .purchase-status:not(:empty) {
+  margin-top: 8px;
+  color: var(--red);
+}
+
+
+/* Shopping bag inventory warnings */
+
+.bag-line.is-unavailable {
+  background: #faf7f7;
+  padding: 12px 8px;
+  border-bottom-color: #e5d7d8;
+}
+
+.bag-stock-message {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--red);
+  line-height: 1.5;
+}
+
+.bag-line input[data-quantity]:disabled {
+  background: #f1f2f3;
+  color: #69737d;
+  cursor: not-allowed;
+}
+
+.bag-summary .bag-stock-message {
+  padding: 12px;
+  margin: 10px 0;
+  background: #faf7f7;
+  border-left: 2px solid var(--red);
+}
+
+
+/* Additional product options */
+
+.purchase-form select[data-option] option:disabled {
+  color: #9ba5af;
+}
+
+
+/* Keyboard accessibility */
+
+.purchase-form .size-choice
+input:focus-visible + span,
+.purchase-form .color-choice
+input:focus-visible + span {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+
+
+/* Mobile storefront */
+
+@media (max-width: 760px) {
+
+  .purchase-form .color-choices {
+    gap: 6px;
+  }
+
+  .purchase-form .color-choice span {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .purchase-form .size-choice span {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  .selected-color-name {
+    font-size: 11px;
+  }
+
+  .size-availability-note {
+    font-size: 10px;
+    margin-top: 7px;
+  }
+
+  .product-stock-message {
+    padding: 12px;
+    margin: 10px 0;
+  }
+
+  .product-stock-message .stock-status {
+    font-size: 12px;
+  }
+
+  .product-stock-message p:last-child {
+    font-size: 11px;
+  }
+
+  .bag-line.is-unavailable {
+    padding: 10px 6px;
+  }
+
+  .bag-stock-message {
+    font-size: 11px;
+  }
+
+  .purchase-form .purchase-status {
+    font-size: 11px;
+  }
+
+}
+
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .purchase-form .color-choice span,
+  .purchase-form .size-choice span {
+    transition: none;
+  }
+
+}
+
+/* END NBSS STOREFRONT - PRODUCT AVAILABILITY */
+
