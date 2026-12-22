@@ -739,22 +739,6 @@ function refreshPurchaseForm(form, changedField = null) {
     '.variant-price'
   );
 
-
-  // Update the selected variant price.
-
-  const displayPrice = preview
-    ? currency.format(preview.price)
-    : (product.from ? 'From ' : '') +
-      currency.format(product.price);
-
-  const productLayout = form.closest(
-    '.product-detail-layout'
-  );
-
-  const variantPrice = form.querySelector(
-    '.variant-price'
-  );
-
   const mainPrice = productLayout?.querySelector(
     '[data-product-display-price]'
   );
