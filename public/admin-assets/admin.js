@@ -140,7 +140,279 @@ function photoControls(colors,color='',role=''){
 }
 const colorSuggestions=colors=>'<datalist id="photo-color-values">'+colors.map(color=>'<option value="'+esc(color)+'"></option>').join('')+'</datalist>';
 let photoPreviewUrls=[];
-const clearPhotoPreviews=()=>{photoPreviewUrls.forEach(URL.revokeObjectURL);photoPreviewUrls=[]};
+let replacementPreviewUrls = new Map();
+
+const clearPhotoPreviews = () => {
+
+  photoPreviewUrls.forEach(URL.revokeObjectURL);
+  photoPreviewUrls = [];
+
+  replacementPreviewUrls.forEach(url => {
+    URL.revokeObjectURL(url);
+  });
+
+  replacementPreviewUrls.clear();
+
+};
+
+function closeReplacementPanel(figure) {
+
+  if (!figure) return;
+
+  const panel = figure.querySelector(
+    '[data-replacement-panel]'
+  );
+
+  if (!panel) return;
+
+  const input = panel.querySelector(
+    '[data-replacement-file]'
+  );
+
+  const preview = panel.querySelector(
+    '[data-replacement-preview]'
+  );
+
+  const previewImage = panel.querySelector(
+    '[data-replacement-preview-image]'
+  );
+
+  const saveButton = panel.querySelector(
+    '[data-save-replacement]'
+  );
+
+  const mediaId = figure.dataset.photoId;
+
+  if (replacementPreviewUrls.has(mediaId)) {
+
+    URL.revokeObjectURL(
+      replacementPreviewUrls.get(mediaId)
+    );
+
+    replacementPreviewUrls.delete(mediaId);
+
+  }
+
+  input.value = '';
+
+  previewImage.removeAttribute('src');
+
+  preview.hidden = true;
+
+  saveButton.disabled = true;
+
+  panel.hidden = true;
+
+}
+
+function openReplacementPanel(button) {
+
+  const figure = button.closest('[data-photo-id]');
+
+  if (!figure) return;
+
+  const panel = figure.querySelector(
+    '[data-replacement-panel]'
+  );
+
+  if (!panel) return;
+
+  panel.hidden = false;
+
+  panel.querySelector(
+    '[data-replacement-file]'
+  ).focus();
+
+}
+
+function previewReplacement(input) {
+
+  const figure = input.closest('[data-photo-id]');
+
+  if (!figure) return;
+
+  const mediaId = figure.dataset.photoId;
+
+  const panel = figure.querySelector(
+    '[data-replacement-panel]'
+  );
+
+  const preview = panel.querySelector(
+    '[data-replacement-preview]'
+  );
+
+  const previewImage = panel.querySelector(
+    '[data-replacement-preview-image]'
+  );
+
+  const filename = panel.querySelector(
+    '[data-replacement-filename]'
+  );
+
+  const saveButton = panel.querySelector(
+    '[data-save-replacement]'
+  );
+
+  const file = input.files[0];
+
+  if (replacementPreviewUrls.has(mediaId)) {
+
+    URL.revokeObjectURL(
+      replacementPreviewUrls.get(mediaId)
+    );
+
+    replacementPreviewUrls.delete(mediaId);
+
+  }
+
+  previewImage.removeAttribute('src');
+
+  preview.hidden = true;
+
+  saveButton.disabled = true;
+
+  if (!file) return;
+
+  const allowedExtension =
+    /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i;
+
+  if (
+    !file.type.startsWith('image/') &&
+    !allowedExtension.test(file.name)
+  ) {
+
+    input.value = '';
+
+    message('Please select a supported image file.', true);
+
+    return;
+
+  }
+
+  if (file.size > 20 * 1024 * 1024) {
+
+    input.value = '';
+
+    message('The replacement image must be under 20 MB.', true);
+
+    return;
+
+  }
+
+  const url = URL.createObjectURL(file);
+
+  replacementPreviewUrls.set(mediaId, url);
+
+  previewImage.src = url;
+
+  filename.textContent = file.name;
+
+  preview.hidden = false;
+
+  saveButton.disabled = false;
+
+  message();
+
+}
+
+async function saveReplacement(button) {
+
+  const figure = button.closest('[data-photo-id]');
+
+  if (!figure || !editor) {
+
+    throw new Error('The selected product image could not be found.');
+
+  }
+
+  const productId = editor.id;
+
+  const productTitle = editor.title;
+
+  const mediaId = figure.dataset.photoId;
+
+  const input = figure.querySelector(
+    '[data-replacement-file]'
+  );
+
+  const file = input.files[0];
+
+  if (!file) {
+
+    throw new Error('Choose a replacement image first.');
+
+  }
+
+  const existingImage = editor.media.nodes.find(
+    image => image.id === mediaId
+  );
+
+  if (!existingImage) {
+
+    throw new Error('The original image could not be found.');
+
+  }
+
+  const cancelButton = figure.querySelector(
+    '[data-cancel-replacement]'
+  );
+
+  input.disabled = true;
+
+  cancelButton.disabled = true;
+
+  try {
+
+    message('Uploading replacement image…');
+
+    const uploaded = await upload(
+      [file],
+      productTitle
+    );
+
+    if (!uploaded[0]?.originalSource) {
+
+      throw new Error('The replacement image could not be uploaded.');
+
+    }
+
+    message('Replacing existing image in Shopify…');
+
+    await api('replaceImage', {
+
+      id: productId,
+
+      mediaId,
+
+      originalSource: uploaded[0].originalSource
+
+    });
+
+    if (
+      current === 'edit' &&
+      editor?.id === productId
+    ) {
+
+      closeReplacementPanel(figure);
+
+      await go('edit', productId);
+
+      message(
+        'Image replacement saved to Shopify. Check website sync status for the online store update.'
+      );
+
+    }
+
+  } finally {
+
+    input.disabled = false;
+
+    cancelButton.disabled = false;
+
+  }
+
+}
+
 const photoPicker='<div class="photo-picker" data-photo-picker hidden></div>';
 function selectedPhotoLabels(form){
   return [...form.querySelectorAll('[data-upload-index]')].map(row=>({color:row.querySelector('[data-photo-color]').value,view:row.querySelector('[data-photo-view]').value}));
@@ -688,7 +960,47 @@ function renderEditor() {
   panel('Publication','<p class="small">Active + Headless publishes this product to the NBSS sales channel. Draft and Archive change its Shopify status across sales channels. Changes automatically update the website.</p><div class="actions"><button class="primary" data-status="ACTIVE">Publish to Headless</button><button data-status="DRAFT">Set draft</button><button class="danger" data-status="ARCHIVED">Archive</button></div>')+
   panel('Product photos',colorSuggestions(editorColors(p))+'<p class="small">Type a color or pick one from the product. To make a photo color selectable in the store, add a matching product variant.</p><form id="photo-labels-form"><div class="gallery">'+p.media.nodes.map(m=>{
     const label=parsePhotoLabel(m.alt);
-    return '<figure '+(m.mediaContentType==='IMAGE'?'data-photo-id="'+esc(m.id)+'"':'')+'>'+(m.preview?.image?.url?'<img src="'+safeUrl(m.preview.image.url)+'" alt="'+esc(m.alt||'Product image')+'">':'<div class="thumb">'+esc(m.status)+'</div>')+'<figcaption>'+esc(m.mediaContentType)+' · '+esc(m.status)+'</figcaption>'+(m.mediaContentType==='IMAGE'?photoControls(editorColors(p),label.color,label.view)+'<button type="button" data-cover="'+esc(m.id)+'">Set as overall cover</button><button type="button" class="danger" data-detach="'+esc(m.id)+'">Remove from product</button>':'')+'</figure>';
+        return '<figure '+(m.mediaContentType==='IMAGE'?'data-photo-id="'+esc(m.id)+'"':'')+'>'+
+
+      (m.preview?.image?.url
+        ?'<img src="'+safeUrl(m.preview.image.url)+'" alt="'+esc(m.alt||'Product image')+'">'
+        :'<div class="thumb">'+esc(m.status)+'</div>')+
+
+      '<figcaption>'+esc(m.mediaContentType)+' · '+esc(m.status)+'</figcaption>'+
+
+      (m.mediaContentType==='IMAGE'
+        ?photoControls(editorColors(p),label.color,label.view)+
+
+        '<button type="button" class="replace-image-button" data-replace-image="'+esc(m.id)+'">Replace image</button>'+
+
+        '<div class="image-replacement-panel" data-replacement-panel hidden>'+
+
+          '<label class="upload">Choose replacement image'+
+            '<input type="file" data-replacement-file accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif">'+
+          '</label>'+
+
+          '<div class="replacement-preview" data-replacement-preview hidden>'+
+            '<img data-replacement-preview-image alt="Replacement image preview">'+
+            '<p class="small" data-replacement-filename></p>'+
+          '</div>'+
+
+          '<p class="small">Your existing color, view and image position will be preserved.</p>'+
+
+          '<div class="replacement-actions">'+
+            '<button type="button" class="primary" data-save-replacement="'+esc(m.id)+'" disabled>Save replacement</button>'+
+            '<button type="button" data-cancel-replacement>Cancel</button>'+
+          '</div>'+
+
+        '</div>'+
+
+        '<button type="button" data-cover="'+esc(m.id)+'">Set as overall cover</button>'+
+
+        '<button type="button" class="danger" data-detach="'+esc(m.id)+'">Remove from product</button>'
+
+        :'')+
+
+      '</figure>';
+
   }).join('')+'</div>'+(p.media.nodes.some(m=>m.mediaContentType==='IMAGE')?'<div class="actions"><button class="primary">Save photo labels</button></div>':'')+'</form><form id="photos-form"><label class="upload">Add photos<input name="photos" type="file" accept="image/*" multiple required></label>'+photoPicker+'<button class="primary">Save photos</button></form><p class="small">Photos are saved to Shopify and the website updates automatically after processing.</p>');
 }
 let inventoryLocation='';
@@ -883,7 +1195,36 @@ document.addEventListener('click',e=>{
     await api('activateInventory',{inventoryItemId:b.dataset.activateStock,locationId});
     if(locationId===inventoryLocation)await loadStock(locationId);
   });
+    if (b.hasAttribute('data-replace-image')) {
+
+    openReplacementPanel(b);
+
+    return;
+
+  }
+
+  if (b.hasAttribute('data-cancel-replacement')) {
+
+    closeReplacementPanel(
+      b.closest('[data-photo-id]')
+    );
+
+    message();
+
+    return;
+
+  }
+
+  if (b.hasAttribute('data-save-replacement')) {
+
+    run(b, () => saveReplacement(b));
+
+    return;
+
+  }
+
   if(b.dataset.detach)run(b,async()=>{if(!confirm('Remove this photo from the product?'))return;await api('detach',{id:editor.id,mediaId:b.dataset.detach});await go('edit',editor.id);message('Photo removed from this product.')});
+
   if(b.dataset.cover)run(b,async()=>{await api('cover',{id:editor.id,mediaId:b.dataset.cover});await go('edit',editor.id);message('Cover photo change saved.')});
   if(b.id==='bulk-apply'){captureBulk();const sizes=$('#bulk-sizes').value,price=$('#bulk-price').value,qty=$('#bulk-qty').value;for(const g of bulkGroups.filter(g=>!g.created)){if(sizes)g.sizes=sizes;if(price!=='')g.price=price;if(qty!=='')g.quantity=qty}renderBulk()}
   if(b.id==='bulk-reset'&&confirm('Clear the upload queue? Created Shopify drafts will not be deleted.')){bulkGroups=[];renderBulk()}
@@ -892,7 +1233,17 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target;
+
+  if (el.hasAttribute('data-replacement-file')) {
+
+    previewReplacement(el);
+
+    return;
+
+  }
+
   if(el.dataset.select){if(el.checked)selected.add(el.dataset.select);else selected.delete(el.dataset.select)}
+
   if(el.id==='select-all'){for(const p of products){if(el.checked)selected.add(p.id);else selected.delete(p.id)}view.querySelectorAll('[data-select]').forEach(x=>x.checked=el.checked)}
   if(el.id==='bulk-files'){captureBulk();ingest([...el.files]);renderBulk()}
   if(el.name==='photos'&&el.form?.matches('#photos-form,#new-form')){el.form.querySelector('[data-photo-picker]').innerHTML='';renderPhotoPicker(el.form)}
