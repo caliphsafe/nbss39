@@ -314,21 +314,150 @@ bagContent.addEventListener('change', event => {
   )?.focus();
 });
 
-function setImage(container, src) {
-  if (!container || !src) return;
-  const photos = [...container.querySelectorAll('.product-detail-image')];
-  const selected = photos.find(photo => photo.getAttribute('href').split('?')[0] === src.split('?')[0]);
-  if (!selected) return;
-  const stage = container.querySelector('.gallery-images');
-  if (stage.scrollWidth > stage.clientWidth) {
-    stage.scrollTo({left:selected.offsetLeft, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-  } else {
-    for (const photo of photos) photo.style.order = photo === selected ? '-1' : '';
+function updateGalleryState(container, index) {
+  if (!container) return;
+
+  const photos = [
+    ...container.querySelectorAll('.product-detail-image')
+  ];
+
+  const thumbs = [
+    ...container.querySelectorAll('[data-image]')
+  ];
+
+  if (!photos.length) return;
+
+  const activeIndex = Math.max(
+    0,
+    Math.min(index, photos.length - 1)
+  );
+
+  container.dataset.activeGalleryIndex = String(activeIndex);
+
+  photos.forEach((photo, i) => {
+    photo.classList.toggle(
+      'is-active',
+      i === activeIndex
+    );
+  });
+
+  thumbs.forEach((thumb, i) => {
+    const active = i === activeIndex;
+
+    thumb.classList.toggle('is-active', active);
+
+    thumb.setAttribute(
+      'aria-pressed',
+      String(active)
+    );
+  });
+
+  const count = container.querySelector(
+    '[data-gallery-count]'
+  );
+
+  if (count) {
+    count.textContent =
+      `${activeIndex + 1} / ${photos.length}`;
   }
-  for (const thumb of container.querySelectorAll('[data-image]')) {
-    thumb.setAttribute('aria-pressed', String(thumb.dataset.image === selected.getAttribute('href')));
+
+  const view = container.querySelector(
+    '[data-gallery-view]'
+  );
+
+  if (view) {
+    view.textContent =
+      photos[activeIndex].dataset.photoView ||
+      'Product view';
+  }
+
+  const previous = container.querySelector(
+    '[data-gallery-prev]'
+  );
+
+  const next = container.querySelector(
+    '[data-gallery-next]'
+  );
+
+  if (previous) {
+    previous.hidden = photos.length <= 1;
+    previous.disabled = activeIndex === 0;
+  }
+
+  if (next) {
+    next.hidden = photos.length <= 1;
+    next.disabled = activeIndex === photos.length - 1;
+  }
+
+  const counter = container.querySelector(
+    '.gallery-counter'
+  );
+
+  if (counter) {
+    counter.hidden = photos.length <= 1;
   }
 }
+
+function showGalleryImage(container, index, smooth = true) {
+  if (!container) return;
+
+  const stage = container.querySelector(
+    '.gallery-images'
+  );
+
+  const photos = [
+    ...container.querySelectorAll('.product-detail-image')
+  ];
+
+  if (!stage || !photos.length) return;
+
+  const activeIndex = Math.max(
+    0,
+    Math.min(index, photos.length - 1)
+  );
+
+  const selected = photos[activeIndex];
+
+  const reducedMotion = matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  ).matches;
+
+  const left =
+    selected.getBoundingClientRect().left -
+    stage.getBoundingClientRect().left +
+    stage.scrollLeft;
+
+  stage.scrollTo({
+    left,
+    behavior:
+      smooth && !reducedMotion
+        ? 'smooth'
+        : 'instant'
+  });
+
+  updateGalleryState(
+    container,
+    activeIndex
+  );
+}
+
+function setImage(container, src) {
+  if (!container || !src) return;
+
+  const photos = [
+    ...container.querySelectorAll('.product-detail-image')
+  ];
+
+  const index = photos.findIndex(photo =>
+    photo.getAttribute('href').split('?')[0] ===
+    src.split('?')[0]
+  );
+
+  if (index < 0) return;
+
+  showGalleryImage(container, index);
+}
+
 
 function selectedOptions(form) {
   const values = [];
@@ -612,26 +741,66 @@ function refreshPurchaseForm(form, changedField = null) {
       );
   }
 
-  // Update the mobile purchase button.
+  // Update the selected variant price.
 
-  const stickyButton =
-    form.parentElement.querySelector(
-      '[data-mobile-purchase]'
-    );
+  const displayPrice = preview
+    ? currency.format(preview.price)
+    : (product.from ? 'From ' : '') +
+      currency.format(product.price);
+
+  const productLayout = form.closest(
+    '.product-detail-layout'
+  );
+
+  const variantPrice = form.querySelector(
+    '.variant-price'
+  );
+
+  const mainPrice = productLayout?.querySelector(
+    '[data-product-display-price]'
+  );
+
+  if (mainPrice) {
+    mainPrice.textContent = displayPrice;
+  }
+
+  if (variantPrice) {
+    variantPrice.textContent = preview
+      ? currency.format(preview.price)
+      : '';
+
+    variantPrice.hidden =
+      !preview || Boolean(mainPrice);
+  }
+
+  // Update the mobile purchase bar.
+
+  const stickyButton = productLayout?.querySelector(
+    '[data-mobile-purchase]'
+  );
+
+  const mobilePrice = productLayout?.querySelector(
+    '[data-mobile-product-price]'
+  );
+
+  if (mobilePrice) {
+    mobilePrice.textContent = displayPrice;
+  }
 
   if (stickyButton && action) {
-    stickyButton.textContent =
-      action.textContent;
+    const waitingForSize =
+      needsSize &&
+      form.dataset.soldOut !== 'true';
 
-    stickyButton.disabled =
-      action.disabled;
+    stickyButton.textContent = waitingForSize
+      ? 'Choose a size'
+      : action.textContent;
 
-    stickyButton.previousElementSibling.textContent =
-      preview
-        ? currency.format(preview.price)
-        : (product.from ? 'From ' : '') +
-          currency.format(product.price);
+    stickyButton.disabled = waitingForSize
+      ? false
+      : action.disabled;
   }
+
 
   // Update the selected color name.
 
@@ -649,6 +818,8 @@ function refreshPurchaseForm(form, changedField = null) {
 
   // Update the product gallery.
 
+    // Update the color-specific product gallery.
+
   const gallery = form.closest(
     '.product-detail-layout'
   )?.querySelector('[data-gallery]');
@@ -663,32 +834,40 @@ function refreshPurchaseForm(form, changedField = null) {
       preview?.image
     );
 
-    gallery.dataset.galleryColor = color;
-
     const stage = gallery.querySelector(
       '.gallery-images'
     );
 
-    stage.innerHTML =
-      galleryMarkup(photos);
-
-    stage.scrollLeft = 0;
-
-    gallery.querySelector(
+    const thumbnails = gallery.querySelector(
       '.gallery-thumbs'
-    ).innerHTML = galleryThumbs(photos);
+    );
 
-    gallery.querySelector(
-      '.gallery-counter'
-    ).hidden = photos.length <= 1;
+    gallery.dataset.galleryColor = color;
 
-    gallery.querySelector(
-      '[data-gallery-count]'
-    ).textContent = `1 / ${photos.length}`;
+    gallery.dataset.activeGalleryIndex = '0';
 
-  } else if (!color && preview?.image) {
+    if (stage) {
+      stage.innerHTML = galleryMarkup(photos);
+
+      stage.scrollTo({
+        left: 0,
+        behavior: 'instant'
+      });
+    }
+
+    if (thumbnails) {
+      thumbnails.innerHTML = galleryThumbs(photos);
+      thumbnails.scrollLeft = 0;
+    }
+
+    updateGalleryState(gallery, 0);
+
+  } else if (gallery && !color && preview?.image) {
+
     setImage(gallery, preview.image);
+
   }
+
 
   // Update the quick-shop product image.
 
@@ -727,43 +906,220 @@ for (const form of document.querySelectorAll(
   refreshPurchaseForm(form);
 }
 
-const productAction = document.querySelector('.product-order .purchase-button');
-const mobilePurchase = document.querySelector('.mobile-purchase');
+const productAction = document.querySelector(
+  '.product-order .purchase-button'
+);
+
+const mobilePurchase = document.querySelector(
+  '.mobile-purchase'
+);
+
 if (productAction && mobilePurchase) {
+
   function updateMobilePurchase() {
-    mobilePurchase.hidden = productAction.getBoundingClientRect().top <= innerHeight ||
-      Boolean(document.querySelector('dialog[open]'));
+
+    const mobile = matchMedia(
+      '(max-width: 767px)'
+    ).matches;
+
+    const rect = productAction.getBoundingClientRect();
+
+    const actionVisible =
+      rect.bottom > 0 &&
+      rect.top < window.innerHeight;
+
+    const dialogOpen = Boolean(
+      document.querySelector('dialog[open]')
+    );
+
+    mobilePurchase.hidden =
+      !mobile ||
+      actionVisible ||
+      dialogOpen;
+
+    document.body.classList.toggle(
+      'has-mobile-purchase',
+      !mobilePurchase.hidden
+    );
   }
-  window.addEventListener('scroll', updateMobilePurchase, {passive:true});
-  window.addEventListener('resize', updateMobilePurchase);
+
+  window.addEventListener(
+    'scroll',
+    updateMobilePurchase,
+    {passive: true}
+  );
+
+  window.addEventListener(
+    'resize',
+    updateMobilePurchase
+  );
+
   for (const dialog of document.querySelectorAll('dialog')) {
-    dialog.addEventListener('close', updateMobilePurchase);
+
+    dialog.addEventListener(
+      'close',
+      updateMobilePurchase
+    );
+
+    new MutationObserver(
+      updateMobilePurchase
+    ).observe(dialog, {
+      attributes: true,
+      attributeFilter: ['open']
+    });
   }
+
   updateMobilePurchase();
-  mobilePurchase.querySelector('button').addEventListener('click', () => {
+
+  mobilePurchase.querySelector(
+    '[data-mobile-purchase]'
+  ).addEventListener('click', () => {
+
     const form = productAction.form;
-    const size = form.querySelector('input[name="size-option"]:enabled');
-    if (size && !form.querySelector('input[name="size-option"]:checked')) {
-      form.scrollIntoView({block:'center'});
-      size.focus({preventScroll:true});
+
+    if (!form) return;
+
+    const size = form.querySelector(
+      'input[name="size-option"]:enabled'
+    );
+
+    const selectedSize = form.querySelector(
+      'input[name="size-option"]:checked:enabled'
+    );
+
+    if (size && !selectedSize) {
+
+      form.scrollIntoView({
+        block: 'center',
+        behavior: matchMedia(
+          '(prefers-reduced-motion: reduce)'
+        ).matches ? 'instant' : 'smooth'
+      });
+
+      size.focus({
+        preventScroll: true
+      });
+
       return;
     }
-    form.requestSubmit(productAction);
+
+    if (!productAction.disabled) {
+      form.requestSubmit(productAction);
+    }
+
   });
 }
 
+
 for (const gallery of document.querySelectorAll('[data-gallery]')) {
-  const stage = gallery.querySelector('.gallery-images');
-  const count = gallery.querySelector('[data-gallery-count]');
-  if (!count) continue;
+
+  const stage = gallery.querySelector(
+    '.gallery-images'
+  );
+
+  if (!stage) continue;
+
+  updateGalleryState(gallery, 0);
+
+  let scrollFrame = null;
+
   stage.addEventListener('scroll', () => {
-    if (!stage.clientWidth) return;
-    const thumbs=[...gallery.querySelectorAll('[data-image]')];
-    const index = Math.min(thumbs.length - 1, Math.round(stage.scrollLeft / stage.clientWidth));
-    count.textContent = `${index + 1} / ${thumbs.length}`;
-    for (const [n, thumb] of thumbs.entries()) thumb.setAttribute('aria-pressed', String(n === index));
-  }, {passive:true});
+
+    if (scrollFrame !== null) return;
+
+    scrollFrame = requestAnimationFrame(() => {
+
+      scrollFrame = null;
+
+      const photos = [
+        ...gallery.querySelectorAll('.product-detail-image')
+      ];
+
+      if (!photos.length || !stage.clientWidth) return;
+
+      const stageLeft =
+        stage.getBoundingClientRect().left;
+
+      let nearestIndex = 0;
+      let nearestDistance = Infinity;
+
+      photos.forEach((photo, index) => {
+
+        const distance = Math.abs(
+          photo.getBoundingClientRect().left -
+          stageLeft
+        );
+
+        if (distance < nearestDistance) {
+
+          nearestDistance = distance;
+          nearestIndex = index;
+
+        }
+      });
+
+      updateGalleryState(
+        gallery,
+        nearestIndex
+      );
+
+    });
+
+  }, {passive: true});
+
+  gallery.addEventListener('click', event => {
+
+    const previous = event.target.closest(
+      '[data-gallery-prev]'
+    );
+
+    const next = event.target.closest(
+      '[data-gallery-next]'
+    );
+
+    if (!previous && !next) return;
+
+    const index = Number(
+      gallery.dataset.activeGalleryIndex || 0
+    );
+
+    showGalleryImage(
+      gallery,
+      index + (next ? 1 : -1)
+    );
+
+  });
+
+  gallery.addEventListener('keydown', event => {
+
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight'
+    ) return;
+
+    if (
+      event.target.matches(
+        'input, select, textarea'
+      )
+    ) return;
+
+    event.preventDefault();
+
+    const index = Number(
+      gallery.dataset.activeGalleryIndex || 0
+    );
+
+    showGalleryImage(
+      gallery,
+      index + (
+        event.key === 'ArrowRight' ? 1 : -1
+      )
+    );
+
+  });
+
 }
+
 
 document.addEventListener('submit', event => {
   const form = event.target.closest(
@@ -930,11 +1286,360 @@ document.addEventListener('click', event => {
   );
 
   if (thumb) {
+
     setImage(
       thumb.closest('[data-gallery]'),
       thumb.dataset.image
     );
+
   }
+
+  const productPhoto = event.target.closest(
+    '.product-detail-v2 .product-detail-image'
+  );
+
+  if (
+    productPhoto &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    !event.altKey
+  ) {
+
+    event.preventDefault();
+
+    const gallery = productPhoto.closest(
+      '[data-gallery]'
+    );
+
+    const photos = [
+      ...gallery.querySelectorAll(
+        '.product-detail-image'
+      )
+    ];
+
+    let activeIndex = photos.indexOf(
+      productPhoto
+    );
+
+    if (activeIndex < 0) return;
+
+    const existing = document.querySelector(
+      '#product-image-viewer'
+    );
+
+    if (existing) {
+      if (existing.open) existing.close();
+      existing.remove();
+    }
+
+    const viewer = document.createElement(
+      'dialog'
+    );
+
+    viewer.id = 'product-image-viewer';
+
+    viewer.className = 'product-image-viewer';
+
+    viewer.setAttribute(
+      'aria-label',
+      'Product image viewer'
+    );
+
+    viewer.innerHTML = `
+      <div class="product-viewer-header">
+
+        <span data-viewer-label>
+          Product image
+        </span>
+
+        <button
+          type="button"
+          data-viewer-close
+          aria-label="Close image viewer"
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path d="m6 6 12 12M18 6 6 18"/>
+          </svg>
+        </button>
+
+      </div>
+
+      <div class="product-viewer-stage">
+
+        <button
+          type="button"
+          class="viewer-arrow viewer-previous"
+          data-viewer-prev
+          aria-label="Previous image"
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path d="m15 5-7 7 7 7"/>
+          </svg>
+        </button>
+
+        <img
+          data-viewer-image
+          alt="Product photograph"
+        >
+
+        <button
+          type="button"
+          class="viewer-arrow viewer-next"
+          data-viewer-next
+          aria-label="Next image"
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path d="m9 5 7 7-7 7"/>
+          </svg>
+        </button>
+
+      </div>
+
+      <div class="product-viewer-footer">
+
+        <span data-viewer-count></span>
+
+        <button
+          type="button"
+          data-viewer-zoom
+          aria-pressed="false"
+        >
+          Zoom in
+        </button>
+
+      </div>
+    `;
+
+    document.body.appendChild(viewer);
+
+    const image = viewer.querySelector(
+      '[data-viewer-image]'
+    );
+
+    const stage = viewer.querySelector(
+      '.product-viewer-stage'
+    );
+
+    const zoom = viewer.querySelector(
+      '[data-viewer-zoom]'
+    );
+
+    function resetZoom() {
+
+      viewer.classList.remove('is-zoomed');
+
+      zoom.textContent = 'Zoom in';
+
+      zoom.setAttribute(
+        'aria-pressed',
+        'false'
+      );
+
+      stage.scrollTop = 0;
+      stage.scrollLeft = 0;
+    }
+
+    function renderViewer() {
+
+      const selected = photos[activeIndex];
+
+      if (!selected) return;
+
+      const originalImage = selected.querySelector(
+        'img'
+      );
+
+      const source = new URL(
+        selected.getAttribute('href'),
+        window.location.origin
+      );
+
+      source.searchParams.set('width', '2000');
+
+      image.src = source.href;
+
+      image.alt =
+        originalImage?.alt ||
+        'Product photograph';
+
+      viewer.querySelector(
+        '[data-viewer-label]'
+      ).textContent =
+        selected.dataset.photoView ||
+        'Product image';
+
+      viewer.querySelector(
+        '[data-viewer-count]'
+      ).textContent =
+        `${activeIndex + 1} / ${photos.length}`;
+
+      const previous = viewer.querySelector(
+        '[data-viewer-prev]'
+      );
+
+      const next = viewer.querySelector(
+        '[data-viewer-next]'
+      );
+
+      previous.hidden = photos.length <= 1;
+      next.hidden = photos.length <= 1;
+
+      previous.disabled = activeIndex === 0;
+
+      next.disabled =
+        activeIndex === photos.length - 1;
+
+      resetZoom();
+    }
+
+    function moveViewer(direction) {
+
+      activeIndex = Math.max(
+        0,
+        Math.min(
+          activeIndex + direction,
+          photos.length - 1
+        )
+      );
+
+      renderViewer();
+    }
+
+    function toggleZoom() {
+
+      const zoomed = viewer.classList.toggle(
+        'is-zoomed'
+      );
+
+      zoom.textContent = zoomed
+        ? 'Zoom out'
+        : 'Zoom in';
+
+      zoom.setAttribute(
+        'aria-pressed',
+        String(zoomed)
+      );
+
+      if (!zoomed) {
+        stage.scrollTop = 0;
+        stage.scrollLeft = 0;
+      }
+    }
+
+    viewer.querySelector(
+      '[data-viewer-close]'
+    ).addEventListener('click', () => {
+
+      viewer.close();
+
+    });
+
+    viewer.querySelector(
+      '[data-viewer-prev]'
+    ).addEventListener('click', () => {
+
+      moveViewer(-1);
+
+    });
+
+    viewer.querySelector(
+      '[data-viewer-next]'
+    ).addEventListener('click', () => {
+
+      moveViewer(1);
+
+    });
+
+    zoom.addEventListener(
+      'click',
+      toggleZoom
+    );
+
+    image.addEventListener(
+      'click',
+      toggleZoom
+    );
+
+    viewer.addEventListener('keydown', e => {
+
+      if (e.key === 'ArrowLeft') {
+
+        e.preventDefault();
+
+        moveViewer(-1);
+
+      }
+
+      if (e.key === 'ArrowRight') {
+
+        e.preventDefault();
+
+        moveViewer(1);
+
+      }
+
+    });
+
+    viewer.addEventListener('close', () => {
+
+      document.body.classList.remove(
+        'product-viewer-open'
+      );
+
+      viewer.remove();
+
+      showGalleryImage(
+        gallery,
+        activeIndex,
+        false
+      );
+
+      productPhoto.focus({
+        preventScroll: true
+      });
+
+      window.dispatchEvent(
+        new Event('resize')
+      );
+
+    });
+
+    renderViewer();
+
+    viewer.showModal();
+
+    document.body.classList.add(
+      'product-viewer-open'
+    );
+
+    window.dispatchEvent(
+      new Event('resize')
+    );
+
+  }
+
 
   const remove = event.target.closest(
     '[data-remove]'
