@@ -68,10 +68,10 @@ async function getToken() {
 export function errors(list) {
   if (list?.length) throw new Error(list.map(e=>e.message).join('; '));
 }
-export async function gql(query,variables={}) {
+export async function gql(query,variables={},timeout=20000) {
   const response=await fetch(`https://${domain()}/admin/api/${version}/graphql.json`,{
     method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','X-Shopify-Access-Token':await getToken()},
-    body:JSON.stringify({query,variables}),redirect:'error',signal:AbortSignal.timeout(20000)
+    body:JSON.stringify({query,variables}),redirect:'error',signal:AbortSignal.timeout(timeout)
   });
   if(response.status===401) expiresAt=0;
   if(!response.ok) throw new Error(`Shopify request failed (HTTP ${response.status}).`);

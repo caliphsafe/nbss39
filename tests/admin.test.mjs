@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import handler from '../api/admin.js';
 import {authenticated} from '../server/admin-auth.js';
 import {tokenError} from '../server/shopify-admin.js';
+import {photoLabel,parsePhotoLabel,labeledPhotos,defaultVariant} from '../photo-labels.js';
+import {syncCatalog} from '../shopify.js';
 process.env.ADMIN_USERNAME='nbss';
 process.env.ADMIN_PASSWORD='test-only-strong-secret';
 process.env.ADMIN_SESSION_SECRET='test-only-session-key-with-more-than-32-characters';
@@ -10,10 +12,23 @@ process.env.SHOPIFY_STORE_DOMAIN='new-bedford.myshopify.com';
 process.env.SHOPIFY_CLIENT_ID='test-client';
 process.env.SHOPIFY_CLIENT_SECRET='test-secret';
 let cookie='';
-const requests=[];
+const requests=[],deploys=[];
+const productId='gid://shopify/Product/1',navyId='gid://shopify/MediaImage/11',redId='gid://shopify/MediaImage/12';
+let hookFailure=false,mediaNodes=[];
+const fakeProduct=()=>({title:'Test',tags:['legacy'],options:[{name:'Color',optionValues:[{name:'Navy'},{name:'Red'}]}],media:{nodes:mediaNodes}});
+process.env.NBSS_DEPLOY_HOOK_URL='https://api.vercel.com/v1/integrations/deploy/prj_test/fake-hook';
+
 globalThis.fetch=async (url,opts)=>{
+  url=String(url);
+  if(url.includes('/v1/integrations/deploy/')){deploys.push({after:requests.length,method:opts.method});return Response.json({}, {status:hookFailure?503:201})}
   if(url.includes('/oauth/access_token'))return Response.json({access_token:'test-token',expires_in:86400});
   const {query,variables}=JSON.parse(opts.body);requests.push({query,variables});
+  if(query.includes('query ProductMedia'))return Response.json({data:{product:fakeProduct()}});
+  if(query.includes('query PhotoVariants'))return Response.json({data:{product:{variants:{nodes:[{id:'gid://shopify/ProductVariant/1',selectedOptions:[{name:'Color',value:'Navy'}]},{id:'gid://shopify/ProductVariant/2',selectedOptions:[{name:'Color',value:'Red'}]}],pageInfo:{hasNextPage:false}}}}});
+  if(query.includes('mutation Attach')){mediaNodes.push(...variables.media.map((image,i)=>({id:i===0?navyId:redId,alt:image.alt,status:'READY',mediaContentType:'IMAGE'})));return Response.json({data:{productUpdate:{product:{id:productId},userErrors:[]}}})}
+  if(query.includes('mutation PhotoLabels')){for(const f of variables.files)mediaNodes.find(m=>m.id===f.id).alt=f.alt;return Response.json({data:{fileUpdate:{files:variables.files,userErrors:[]}}})}
+  if(query.includes('mutation Cover')){mediaNodes.sort((a,b)=>Number(b.id===variables.moves[0].id)-Number(a.id===variables.moves[0].id));return Response.json({data:{productReorderMedia:{job:{id:'job',done:true},mediaUserErrors:[]}}})}
+  if(query.includes('mutation Detach')){mediaNodes=mediaNodes.filter(m=>m.id!==variables.files[0].id);return Response.json({data:{fileUpdate:{files:variables.files,userErrors:[]}}})}
   if(query.includes('productSet'))return Response.json({data:{productSet:{product:{id:'gid://shopify/Product/1',status:'DRAFT'},userErrors:[]}}});
   if(query.includes('productUpdate'))return Response.json({data:{productUpdate:{product:{id:'gid://shopify/Product/1',title:'Test'},userErrors:[]}}});
   if(query.includes('productVariantsBulkUpdate'))return Response.json({data:{productVariantsBulkUpdate:{productVariants:[],userErrors:[]}}});
@@ -73,15 +88,19 @@ test('incorrect credentials rejected; signed session cookie required',async()=>{
   assert.equal(authenticated({headers:{cookie:cookie+'broken'}}),false);
 });
 test('new product starts draft and builds size/color combinations',async()=>{
+  const before=deploys.length;
   const r=await call('create',{title:'Test',productType:'Tops',price:'30',sizes:['S','M'],colors:['Navy','Red'],quantity:4,locationId:'gid://shopify/Location/1'});
   assert.equal(r.code,200);
   const input=requests.at(-1).variables.input;
   assert.equal(input.status,'DRAFT');assert.equal(input.variants.length,4);assert.equal(input.variants[0].inventoryQuantities[0].quantity,4);
   assert.ok(input.tags.includes('NBSS_CATEGORY:Tops'));
+  assert.equal(deploys.length,before,'Draft creation must not rebuild the store.');
 });
 test('existing product edit never replaces variants, media, or collections',async()=>{
+  const before=deploys.length;
   const r=await call('save',{id:'gid://shopify/Product/1',title:'Revised',productType:'Outerwear',tags:['legacy']});
   assert.equal(r.code,200);const p=requests.at(-1).variables.product;
+  assert.equal(r.body.website.queued,true);assert.equal(deploys.length,before+1);assert.equal(deploys.at(-1).after,requests.length);
   assert.deepEqual(p.tags,['legacy','NBSS_CATEGORY:Outerwear']);assert.ok(!('variants' in p)&&!('collections' in p)&&!('files' in p)&&!('productType' in p));
 });
 test('variant edits only affect identified variants and inventory compare-and-swap',async()=>{
@@ -95,4 +114,62 @@ test('invalid product type or variant price fails prior to Shopify write',async(
   assert.equal((await call('create',{title:'Test',productType:'Invalid',price:'15'})).code,400);
   assert.equal((await call('variants',{id:'gid://shopify/Product/1',variants:[{id:'gid://shopify/ProductVariant/1',price:-5}]})).code,400);
   assert.equal(requests.length,n);
+});
+
+test('default color is saved as a Shopify tag, with invalid colors rejected',async()=>{
+  const before=deploys.length;
+  const r=await call('save',{id:productId,title:'Test',productType:'Tops',tags:['legacy','NBSS_DEFAULT_COLOR:Navy'],defaultColor:'Red'});
+  assert.equal(r.code,200);assert.deepEqual(requests.at(-1).variables.product.tags,['legacy','NBSS_CATEGORY:Tops','NBSS_DEFAULT_COLOR:Red']);
+  assert.equal(deploys.length,before+1);
+  assert.equal((await call('save',{id:productId,title:'Test',productType:'Tops',defaultColor:'Imaginary'})).code,400);
+  assert.equal(deploys.length,before+1);
+});
+test('a failed rebuild does not report the Shopify save as failed or repeat it',async()=>{
+  hookFailure=true;
+  try{
+    const r=await call('save',{id:productId,title:'Test',productType:'Tops'});
+    assert.equal(r.code,200);assert.equal(r.body.website.queued,false);
+    assert.match(r.body.website.error,/changes are saved/);assert.doesNotMatch(r.body.website.error,/fake-hook/);
+  }finally{hookFailure=false}
+  const n=requests.length;
+  assert.equal((await call('deploy')).body.data.queued,true);assert.equal(requests.length,n);
+});
+test('bulk writes can defer intermediate rebuilds and refresh once after the batch',async()=>{
+  const n=deploys.length;
+  const r=await call('variants',{id:productId,variants:[{id:'gid://shopify/ProductVariant/1',price:15}],deferWebsite:true});
+  assert.equal(r.body.website.deferred,true);assert.equal(deploys.length,n);
+  assert.equal((await call('deploy')).body.data.queued,true);assert.equal(deploys.length,n+1);
+});
+test('saving photos stores color and view labels, waits until ready, and associates fronts before deployment',async()=>{
+  const n=deploys.length;mediaNodes=[];
+  const r=await call('attach',{id:productId,media:[
+    {originalSource:'https://storage.googleapis.com/upload/navy.jpg',color:'Navy',view:'Front'},
+    {originalSource:'https://storage.googleapis.com/upload/red.jpg',color:'Red',view:'Back'}
+  ]});
+  assert.equal(r.code,200);assert.equal(r.body.website.queued,true);assert.equal(deploys.length,n+1);
+  assert.deepEqual(mediaNodes.map(m=>parsePhotoLabel(m.alt)),[{color:'Navy',view:'Front'},{color:'Red',view:'Back'}]);
+  assert.deepEqual(requests.at(-1).variables.variants,[{id:'gid://shopify/ProductVariant/1',mediaId:navyId}]);
+  assert.equal(deploys.at(-1).after,requests.length);
+});
+test('existing photos can be relabeled, front linked, reordered and detached with automatic refresh',async()=>{
+  const n=deploys.length;
+  assert.equal((await call('labels',{id:productId,labels:[{id:redId,color:'Red',view:'Front'}]})).body.website.queued,true);
+  assert.equal(requests.at(-1).variables.variants[0].mediaId,redId);
+  assert.equal((await call('cover',{id:productId,mediaId:redId})).body.website.queued,true);
+  assert.equal(mediaNodes[0].id,redId);
+  assert.equal((await call('detach',{id:productId,mediaId:redId})).body.website.queued,true);
+  assert.equal(deploys.length,n+3);
+});
+test('colors and labels select matching photographs in front/back/detail order',()=>{
+  const photos=[{src:'back',alt:photoLabel('Tee','Navy','Back')},{src:'red',alt:photoLabel('Tee','Red','Front')},{src:'detail',alt:photoLabel('Tee','Navy','Detail')},{src:'front',alt:photoLabel('Tee','Navy','Front')}];
+  assert.deepEqual(labeledPhotos(photos,'navy').map(p=>p.src),['front','back','detail']);
+  assert.equal(defaultVariant({options:['Colour'],defaultColor:'Red',variants:[{available:true,values:['Navy']},{available:false,values:['Red']}]}).values[0],'Red');
+});
+test('catalog snapshot uses the chosen color and actual Shopify image labels',async()=>{
+  const saved=globalThis.fetch;
+  globalThis.fetch=async()=>Response.json({data:{products:{nodes:[{title:'Test Tee',handle:'test-tee',description:'Test',productType:'Tops',tags:['NBSS_DEFAULT_COLOR:Red'],createdAt:'2026-01-01',options:[{name:'Color'}],featuredImage:{url:'https://example.com/navy.jpg'},images:{nodes:[{url:'https://example.com/navy.jpg',altText:photoLabel('Tee','Navy','Front')},{url:'https://example.com/red.jpg',altText:photoLabel('Tee','Red','Front')}],pageInfo:{hasNextPage:false}},variants:{nodes:[{id:'gid://shopify/ProductVariant/1',title:'Navy',availableForSale:true,price:{amount:'25',currencyCode:'USD'},selectedOptions:[{name:'Color',value:'Navy'}],image:{url:'https://example.com/navy.jpg'}},{id:'gid://shopify/ProductVariant/2',title:'Red',availableForSale:true,price:{amount:'25',currencyCode:'USD'},selectedOptions:[{name:'Color',value:'Red'}],image:{url:'https://example.com/red.jpg'}}],pageInfo:{hasNextPage:false}}}],pageInfo:{hasNextPage:false}}}});
+  try{
+    const [p]=await syncCatalog({domain:'test.myshopify.com',token:'test'});
+    assert.equal(p.defaultColor,'Red');assert.equal(p.image,'https://example.com/red.jpg');assert.equal(p.photoDetails.length,2);
+  }finally{globalThis.fetch=saved}
 });

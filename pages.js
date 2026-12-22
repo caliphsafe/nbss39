@@ -1,4 +1,5 @@
 import catalog from './catalog.js';
+import {colorOption,colorKey,defaultVariant,labeledPhotos} from './photo-labels.js';
 
 export const base = 'https://nbshipsupply.com';
 const cats = ['All', 'Tops', 'Outerwear', 'Bottoms', 'Headwear', 'Youth', 'Shop Goods'];
@@ -93,11 +94,33 @@ const mediaSrc = url => url ? url + (url.includes('?') ? '&' : '?') + 'width=100
 export function gallery(p) {
   const unique = new Map([p.sourceImage, ...(p.images || [])].filter(Boolean).map(url => [url.split('?')[0], url]));
   const images = [...unique.values()];
-  return [p.image, ...images.slice(1).map(mediaSrc)];
+  return [p.image, ...images.filter(src=>src.split('?')[0]!==p.image.split('?')[0]).map(mediaSrc)];
+}
+export function colorGallery(p,color,preferredImage){
+  const photos=labeledPhotos(p.photoDetails||[],color,preferredImage||p.variants.find(v=>v.values[p.options.findIndex(colorOption)]===color&&v.image)?.image);
+  if(photos.length)return photos.map(photo=>({src:mediaSrc(photo.src),alt:photo.alt}));
+  const index=p.options.findIndex(colorOption);
+  const matching=index>=0&&color?p.variants.filter(v=>colorKey(v.values[index])===colorKey(color)):[];
+  const mapped=[...new Set(matching.map(v=>v.image).filter(Boolean))];
+  // Legacy products retain their existing gallery, led by Shopify's actual
+  // variant image when available. Labeled colors use only their own photos.
+  const fallback=gallery(p).map(src=>({src,alt:(p.photoDetails||[]).find(photo=>photo.src.split('?')[0]===src.split('?')[0])?.alt||p.name}));
+  if(mapped.length){
+    const ordered=[...new Set([preferredImage,...mapped].filter(Boolean))];
+    return [...ordered.map(src=>({src:mediaSrc(src),alt:p.name+', '+color})),...fallback.filter(photo=>!ordered.some(src=>src.split('?')[0]===photo.src.split('?')[0]))];
+  }
+  return fallback;
+}
+export function galleryMarkup(photos){
+  return photos.map(({src,alt},i)=>`<a class="photo product-detail-image" href="${esc(src)}" target="_blank" rel="noopener" aria-label="Open full-size product image ${i+1}"><img src="${esc(src)}" alt="${esc(alt)}"${i===0?' fetchpriority="high"':' decoding="async"'}></a>`).join('');
+}
+export function galleryThumbs(photos){
+  return photos.map(({src},i)=>`<button type="button" data-image="${esc(src)}" aria-label="View image ${i+1}" aria-pressed="${i===0}"></button>`).join('');
 }
 export function card(p) {
-  const secondary = gallery(p)[1];
-  const colors = p.options.includes('Color') ? new Set(p.variants.map(v => v.values[p.options.indexOf('Color')])).size : 0;
+  const secondary = p.defaultColor ? colorGallery(p,p.defaultColor)[1]?.src : gallery(p)[1];
+  const ci=p.options.findIndex(colorOption);
+  const colors = ci>=0 ? new Set(p.variants.map(v=>v.values[ci])).size : 0;
   return `<article class="product-card">
     <div class="card-media">
       <a class="photo product-image" href="${productPath(p)}" aria-label="${esc(p.name)}">
@@ -396,7 +419,9 @@ export function purchaseControls(p, first, showPrice = true) {
 }
 
 export function product(p) {
-  const first = p.variants.find(v => v.available) || p.variants[0];
+  const first=defaultVariant(p);
+  const initialColor=first.values[p.options.findIndex(colorOption)]||'';
+  const photos=colorGallery(p,initialColor,first.image);
   const related = catalog.filter(q => q.handle !== p.handle && q.cat === p.cat);
   const recommendations = related.length ? related : catalog.filter(q => q.handle !== p.handle && featuredHandles.has(q.handle));
   return `<section class="section product-detail">
@@ -406,12 +431,10 @@ export function product(p) {
         <details class="product-description"><summary>Product details</summary>${p.description.map(line => `<p>${esc(line)}</p>`).join('')}</details>
         </div>
       </div>
-      <div class="product-gallery" data-gallery>
-        <div class="gallery-images">${gallery(p).map((src,i) =>
-          `<a class="photo product-detail-image" href="${esc(src)}" target="_blank" rel="noopener" aria-label="Open full-size product image ${i+1}"><img src="${esc(src)}" alt="${esc(p.name)} · image ${i+1}"${i === 0 ? ' fetchpriority="high"' : ' decoding="async"'}></a>`).join('')}</div>
-        ${gallery(p).length > 1 ? `<p class="gallery-counter"><span data-gallery-count>1 / ${gallery(p).length}</span> · Swipe for more photos</p>` : ''}
-        <div class="gallery-thumbs" aria-label="Product photographs">${gallery(p).map((src,i) =>
-          `<button type="button" data-image="${esc(src)}" aria-label="View image ${i+1}" aria-pressed="${i===0}"></button>`).join('')}</div>
+      <div class="product-gallery" data-gallery data-gallery-color="${esc(initialColor)}">
+        <div class="gallery-images">${galleryMarkup(photos)}</div>
+        <p class="gallery-counter"${photos.length<=1?' hidden':''}><span data-gallery-count>1 / ${photos.length}</span> · Swipe for more photos</p>
+        <div class="gallery-thumbs" aria-label="Product photographs">${galleryThumbs(photos)}</div>
       </div>
       <div class="product-order">
         ${purchaseControls(p,first,false)}

@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {views,colorOption,colorKey,photoLabel,parsePhotoLabel,defaultColorTag} from '../photo-labels.js';
 import {configurationIssues,validCredentials,sessionCookie,clearCookie,authenticated} from '../server/admin-auth.js';
 import {gql,mutation,publications,publicationId,adminConfigured,domain} from '../server/shopify-admin.js';
 
@@ -14,6 +15,92 @@ const productFields='id title handle status productType vendor descriptionHtml t
 const variantFields='id title price compareAtPrice sku inventoryQuantity selectedOptions{name value} inventoryItem{id tracked}';
 const mediaFields='id alt status mediaContentType preview{image{url}}';
 const attempts=new Map();
+const catalogWrites=new Set(['save','variants','addVariant','setInventory','attach','labels','detach','cover','publication']);
+const mediaWrites=new Set(['attach','labels','detach','cover']);
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function photoProduct(productId,timeout=20000){
+  const {product}=await gql('query ProductMedia($id:ID!){product(id:$id){title tags options{name optionValues{name}} media(first:250){nodes{id alt status mediaContentType}}}}',{id:productId},timeout);
+  if(!product)throw new Error('Product not found.');
+  return product;
+}
+const productImages=async (productId,timeout)=>(await photoProduct(productId,timeout)).media.nodes;
+function validColor(product,value){
+  const color=str(value||'',60);
+  if(!color)return '';
+  const actual=product.options.find(o=>colorOption(o.name))?.optionValues.find(v=>colorKey(v.name)===colorKey(color))?.name;
+  if(!actual)throw new Error('Choose an existing Shopify product color.');
+  return actual;
+}
+function makePhotoLabel(product,color,view){
+  const selected=validColor(product,color);
+  if(view&&!views.includes(view))throw new Error('Choose Front, Back or Detail.');
+  if(selected&&!view)throw new Error('Choose a view for the selected color.');
+  return photoLabel(product.title,selected,view);
+}
+async function assignFronts(productId,images){
+  const fronts=new Map();
+  for(const image of images){
+    const label=parsePhotoLabel(image.alt);
+    if(label.color&&label.view==='Front'&&!fronts.has(colorKey(label.color)))fronts.set(colorKey(label.color),image.id);
+  }
+  if(!fronts.size)return;
+  let after=null;
+  do{
+    const {product}=await gql('query PhotoVariants($id:ID!,$after:String){product(id:$id){variants(first:100,after:$after){nodes{id selectedOptions{name value}} pageInfo{hasNextPage endCursor}}}}',{id:productId,after},8000);
+    if(!product)throw new Error('Product not found.');
+    const variants=product.variants.nodes.flatMap(v=>{const color=v.selectedOptions.find(o=>colorOption(o.name))?.value;const mediaId=fronts.get(colorKey(color));return mediaId?[{id:v.id,mediaId}]:[]});
+    if(variants.length)await mutation('mutation FrontPhotos($productId:ID!,$variants:[ProductVariantsBulkInput!]!){productVariantsBulkUpdate(productId:$productId,variants:$variants){productVariants{id} userErrors{field message}}}',{productId,variants},'productVariantsBulkUpdate');
+    after=product.variants.pageInfo.hasNextPage?product.variants.pageInfo.endCursor:null;
+  }while(after);
+}
+// Wait for Shopify's asynchronous image processing or ordering before taking
+// a public catalog snapshot. A slow operation can be resumed without rewriting Shopify.
+function mediaCheck(b){
+  const productId=id(b.productId,'Product');
+  if(b.kind==='attach'){
+    const before=list(b.before).map(v=>id(v,'MediaImage'));
+    const count=Number(b.count);
+    if(before.length>250||!Number.isInteger(count)||count<1||count>30)throw new Error('Invalid photo check.');
+    return {kind:'attach',productId,before,count};
+  }
+  if(b.kind==='labels'){
+    const labels=list(b.labels).map(v=>({id:id(v.id,'MediaImage'),alt:str(v.alt,512)}));
+    if(!labels.length||labels.length>250)throw new Error('Invalid photo labels.');
+    return {kind:'labels',productId,labels};
+  }
+  if(['cover','detach'].includes(b.kind))return {kind:b.kind,productId,mediaId:id(b.mediaId,'MediaImage')};
+  throw new Error('Invalid photo check.');
+}
+async function waitForMedia(check,deadline){
+  do {
+    if(Date.now()>=deadline)return false;
+    const nodes=await productImages(check.productId,Math.max(1,Math.min(5000,deadline-Date.now())));
+    if(check.kind==='attach'){
+      const added=nodes.filter(m=>m.mediaContentType==='IMAGE'&&!check.before.includes(m.id));
+      if(added.some(m=>m.status==='FAILED'))throw new Error('Shopify could not process an uploaded photo. Review the product gallery.');
+      if(added.length>=check.count&&added.every(m=>m.status==='READY')){await assignFronts(check.productId,added);return true;}
+    }else if(check.kind==='labels'){
+      const changed=nodes.filter(m=>check.labels.some(label=>label.id===m.id&&label.alt===m.alt));
+      if(changed.some(m=>m.status==='FAILED'))throw new Error('A labeled photo failed processing.');
+      if(changed.length===check.labels.length&&changed.every(m=>m.status==='READY')){await assignFronts(check.productId,changed);return true;}
+    }else if(check.kind==='detach'){
+      if(!nodes.some(m=>m.id===check.mediaId))return true;
+    }else if(nodes[0]?.id===check.mediaId&&nodes[0].status==='READY')return true;
+    else if(nodes.some(m=>m.id===check.mediaId&&m.status==='FAILED'))throw new Error('Shopify could not process the selected cover photo.');
+    if(Date.now()+1200>=deadline)return false;
+    await sleep(1200);
+  }while(Date.now()<deadline);
+  return false;
+}
+async function queueWebsite(check,deadline=Date.now()+18000){
+  if(check){
+    try {
+      if(!await waitForMedia(check,deadline))return {queued:false,pending:check};
+    }catch(e){return {queued:false,error:'Photo readiness could not be confirmed. '+e.message,check}}
+  }
+  try {return await actions.deploy()}
+  catch {return {queued:false,error:'Automatic website refresh failed. Your Shopify changes are saved.'}}
+}
 const checkOrigin=req=>req.headers.origin===('https://'+req.headers.host) && (!req.headers['sec-fetch-site']||req.headers['sec-fetch-site']==='same-origin');
 function productData(b,editing=false) {
   const title=str(b.title);if(!title)throw new Error('Product name is required.');
@@ -72,7 +159,8 @@ const actions={
   async create(b){
     const input={...productData(b),...newVariants(b),status:'DRAFT'};
     // Draft is always created first. Publication is a separate explicit action.
-    const files=media(b).map(x=>({originalSource:x.originalSource,contentType:'IMAGE',alt:x.alt||input.title}));
+    const photoContext={title:input.title,options:input.productOptions.map(o=>({name:o.name,optionValues:o.values}))};
+    const files=media(b).map((x,i)=>({originalSource:x.originalSource,contentType:'IMAGE',alt:Object.hasOwn(b.media[i],'color')||Object.hasOwn(b.media[i],'view')?makePhotoLabel(photoContext,b.media[i].color,b.media[i].view):x.alt||input.title}));
     if(files.length) input.files=files;
     const result=await mutation('mutation Create($input:ProductSetInput!){productSet(input:$input,synchronous:true){product{id title handle status} userErrors{field message}}}',{input},'productSet');
     if(!result.product?.id)throw new Error('Shopify did not return the new product ID.');
@@ -80,6 +168,12 @@ const actions={
   },
   async save(b){
     const product={id:id(b.id,'Product'),...productData(b,true)};
+    if(Object.hasOwn(b,'defaultColor')){
+      const current=await photoProduct(product.id);
+      const color=validColor(current,b.defaultColor);
+      product.tags=product.tags.filter(t=>!t.toUpperCase().startsWith(defaultColorTag));
+      if(color)product.tags.push(defaultColorTag+color);
+    }
     // Keep the original Shopify product type so existing automated collections keep working.
     delete product.productType;
     const result=await mutation('mutation Save($product:ProductUpdateInput!){productUpdate(product:$product){product{id title handle status} userErrors{field message}}}',{product},'productUpdate');
@@ -119,9 +213,25 @@ const actions={
   },
   async attach(b){
     const product={id:id(b.id,'Product')};
+    const current=await photoProduct(product.id);
     const images=media(b);
     if(!images.length)throw new Error('Select images first.');
-    return mutation('mutation Attach($product:ProductUpdateInput!,$media:[CreateMediaInput!]){productUpdate(product:$product,media:$media){product{id} userErrors{field message}}}',{product,media:images},'productUpdate');
+    images.forEach((image,i)=>{const input=b.media[i];if(Object.hasOwn(input,'color')||Object.hasOwn(input,'view'))image.alt=makePhotoLabel(current,input.color,input.view)});
+    const before=current.media.nodes.filter(m=>m.mediaContentType==='IMAGE').map(m=>m.id);
+    const result=await mutation('mutation Attach($product:ProductUpdateInput!,$media:[CreateMediaInput!]){productUpdate(product:$product,media:$media){product{id} userErrors{field message}}}',{product,media:images},'productUpdate');
+    return {...result,photoCheck:{kind:'attach',productId:product.id,before,count:images.length}};
+  },
+  async labels(b){
+    const productId=id(b.id,'Product'),product=await photoProduct(productId);
+    const changes=list(b.labels);
+    if(!changes.length||changes.length>250)throw new Error('Select 1 to 250 photos to label.');
+    const files=changes.map(change=>{
+      const mediaId=id(change.id,'MediaImage');
+      if(!product.media.nodes.some(m=>m.id===mediaId&&m.mediaContentType==='IMAGE'))throw new Error('The selected photo does not belong to this product.');
+      return {id:mediaId,alt:makePhotoLabel(product,change.color,change.view)};
+    });
+    await mutation('mutation PhotoLabels($files:[FileUpdateInput!]!){fileUpdate(files:$files){files{id} userErrors{field message}}}',{files},'fileUpdate');
+    return {photoCheck:{kind:'labels',productId,labels:files}};
   },
   async detach(b){
     const productId=id(b.id,'Product'), mediaId=id(b.mediaId,'MediaImage');
@@ -138,7 +248,7 @@ const actions={
     const result=await mutation('mutation Status($product:ProductUpdateInput!){productUpdate(product:$product){product{id status title} userErrors{field message}}}',{product:{id:productId,status:next}},'productUpdate');
     if(pub){
       try{await mutation('mutation Publish($id:ID!,$input:[PublicationInput!]!){publishablePublish(id:$id,input:$input){userErrors{field message}}}',{id:productId,input:[{publicationId:pub}]},'publishablePublish')}
-      catch(e){throw new Error('Product status changed to Active, but publishing to Headless failed. '+e.message)}
+      catch(e){const error=new Error('Product status changed to Active, but publishing to Headless failed. '+e.message);error.catalogChanged=true;throw error}
     }
     return result.product;
   },
@@ -155,10 +265,13 @@ const actions={
     if(b.limit)basicCodeDiscount.usageLimit=whole(b.limit);
     return mutation('mutation Discount($basicCodeDiscount:DiscountCodeBasicInput!){discountCodeBasicCreate(basicCodeDiscount:$basicCodeDiscount){codeDiscountNode{id} userErrors{field message}}}',{basicCodeDiscount},'discountCodeBasicCreate');
   },
+  async syncMedia(b){return queueWebsite(mediaCheck(b.check))},
   async deploy(){
     const url=new URL(process.env.NBSS_DEPLOY_HOOK_URL||'https://invalid.invalid');
     if(url.origin!=='https://api.vercel.com'||!url.pathname.startsWith('/v1/integrations/deploy/'))throw new Error('Set NBSS_DEPLOY_HOOK_URL to the Vercel production deploy hook.');
-    const response=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000)});
+    let response;
+    try{response=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000)})}
+    catch{throw new Error('Vercel could not be reached. Retry the website refresh.')}
     if(!response.ok)throw new Error('Vercel did not accept the deployment request.');
     return {queued:true};
   }
@@ -184,6 +297,24 @@ export default async function handler(req,res){
   if(action==='logout'){res.setHeader('Set-Cookie',clearCookie());return res.status(200).json({ok:true})}
   if(action==='session')return res.status(200).json({ok:true,shopifyConfigured:adminConfigured(),deployReady:!!process.env.NBSS_DEPLOY_HOOK_URL});
   if(!Object.hasOwn(actions,action))return res.status(404).json({error:'Unknown action.'});
-  try{return res.status(200).json({data:await actions[action](body)})}
-  catch(error){return res.status(400).json({error:error.message||'Request failed.'})}
+  try{
+    const started=Date.now();
+    const data=await actions[action](body);
+    if(catalogWrites.has(action)){
+      // Only the multi-product/variant/stock UI batches defer their intermediate
+      // requests. Normal writes always queue on the server, even if the tab closes.
+      if(body.deferWebsite===true&&!mediaWrites.has(action))return res.status(200).json({data,website:{deferred:true}});
+      const check=['attach','labels'].includes(action)?data.photoCheck:mediaWrites.has(action)?mediaCheck({kind:action,productId:body.id,mediaId:body.mediaId}):null;
+      const website=await queueWebsite(check,Math.min(started+43000,Date.now()+18000));
+      return res.status(200).json({data,website});
+    }
+    return res.status(200).json({data})
+  }
+  catch(error){
+    if(error.catalogChanged){
+      const website=body.deferWebsite===true?{deferred:true}:await queueWebsite();
+      return res.status(400).json({error:error.message,website});
+    }
+    return res.status(400).json({error:error.message||'Request failed.'})
+  }
 }

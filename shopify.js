@@ -1,3 +1,4 @@
+import {colorOption,colorKey,chosenColor,labeledPhotos} from './photo-labels.js';
 export async function shopifyRequest(config, query, variables) {
   const response = await fetch(`https://${config.domain}/api/2026-10/graphql.json`, {
     method: 'POST',
@@ -15,7 +16,7 @@ export async function shopifyRequest(config, query, variables) {
 
 const variantFields = 'id title availableForSale price { amount currencyCode } selectedOptions { name value } image { url }';
 const productFields = `handle title description productType tags createdAt options { name } featuredImage { url }
-  images(first: 50) { nodes { url } }
+  images(first: 100) { nodes { url altText } pageInfo { hasNextPage endCursor } }
   variants(first: 100) { nodes { ${variantFields} } pageInfo { hasNextPage endCursor } }`;
 
 function category(product) {
@@ -70,15 +71,30 @@ export async function syncCatalog(config) {
       }
       if (!variants.length) continue;
       const price = Math.min(...variants.map(variant => variant.price));
+      const photoDetails=[];
+      let imagePage=product.images;
+      while(true){
+        photoDetails.push(...imagePage.nodes.map(image=>({src:image.url,alt:image.altText||''})));
+        if(!imagePage.pageInfo?.hasNextPage)break;
+        const next=await shopifyRequest(config,'query ProductPhotos($handle:String!,$after:String!){product(handle:$handle){images(first:100,after:$after){nodes{url altText} pageInfo{endCursor hasNextPage}}}}',{handle:product.handle,after:imagePage.pageInfo.endCursor});
+        imagePage=next.product.images;
+      }
+      const ci=options.findIndex(colorOption);
+      const wanted=chosenColor(product.tags);
+      const defaultColor=ci>=0&&variants.find(v=>colorKey(v.values[ci])===colorKey(wanted))?.values[ci]||'';
+      const matching=defaultColor?variants.filter(v=>colorKey(v.values[ci])===colorKey(defaultColor)):[];
+      const variantCover=matching.find(v=>v.available&&v.image)?.image||matching.find(v=>v.image)?.image;
+      const cover=labeledPhotos(photoDetails,defaultColor,variantCover)[0]?.src||variantCover||product.featuredImage?.url;
       catalog.push({
         handle:product.handle, cat, merchandising:[product.title, product.productType, ...product.tags].join(' '), name:product.title, options, variants, price,
-        image:product.featuredImage?.url || '/images/nbss-logo.png',
+        image:cover || '/images/nbss-logo.png',
+        defaultColor, photoDetails,
         url:'https://nbshipsupply.com/products/' + product.handle,
         publishedAt:product.createdAt,
         from:variants.some(variant => variant.price !== price),
         description:[product.description.trim()],
-        sourceImage:product.featuredImage?.url,
-        images:[...new Set([...product.images.nodes.map(image => image.url), ...variants.map(variant => variant.image).filter(Boolean)])]
+        sourceImage:cover,
+        images:[...new Set([...photoDetails.map(image => image.src), ...variants.map(variant => variant.image).filter(Boolean)])]
       });
     }
     if (!products.pageInfo.hasNextPage) break;

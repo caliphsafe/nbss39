@@ -1,7 +1,8 @@
 import shopify from './shopify-config.js';
 import {checkoutUrl} from './shopify.js';
 import catalog from './catalog.js';
-import {currency, esc, productPath, purchaseControls, sizeIndex} from './pages.js';
+import {currency, esc, productPath, purchaseControls, sizeIndex, colorGallery, galleryMarkup, galleryThumbs} from './pages.js';
+import {colorOption,defaultVariant} from './photo-labels.js';
 
 const products = new Map(catalog.map(product => [product.handle, product]));
 const variants = new Map(catalog.flatMap(product => product.variants.map(variant => [variant.id, {product, variant}])));
@@ -48,7 +49,7 @@ function updateBag() {
     const {product, variant} = variants.get(id);
     subtotal += variant.price * quantity;
     available &&= variant.available;
-    return `<article class="bag-line"><a href="${productPath(product)}"><img src="${product.image}" alt=""></a>
+    return `<article class="bag-line"><a href="${productPath(product)}"><img src="${esc(colorGallery(product,variant.values[product.options.findIndex(colorOption)],variant.image)[0]?.src||variant.image||product.image)}" alt=""></a>
       <div><a href="${productPath(product)}">${esc(product.name)}</a>
         <small>${variant.name === 'Default Title' ? '' : esc(variant.name)}${variant.available ? '' : ' · Unavailable'}</small>
         <div class="bag-actions">
@@ -147,7 +148,19 @@ document.addEventListener('change', event => {
   }
   const preview = variant || product.variants.find(v =>
     v.available && v.values.every((value, n) => n === index || value === values[n]));
-  if (preview?.image) setImage(form.closest('.product-detail-layout')?.querySelector('[data-gallery]'), preview.image);
+  const color=values[product.options.findIndex(colorOption)]||'';
+  const gallery=form.closest('.product-detail-layout')?.querySelector('[data-gallery]');
+  if(gallery&&gallery.dataset.galleryColor!==color){
+    const photos=colorGallery(product,color,preview?.image);
+    gallery.dataset.galleryColor=color;
+    const stage=gallery.querySelector('.gallery-images');
+    stage.innerHTML=galleryMarkup(photos);stage.scrollLeft=0;
+    gallery.querySelector('.gallery-thumbs').innerHTML=galleryThumbs(photos);
+    gallery.querySelector('.gallery-counter').hidden=photos.length<=1;
+    gallery.querySelector('[data-gallery-count]').textContent=`1 / ${photos.length}`;
+  }else if(!color&&preview?.image)setImage(gallery,preview.image);
+  const quickImage=form.closest('#quick-panel')?.querySelector('.quick-product img');
+  if(quickImage)quickImage.src=colorGallery(product,color,preview?.image)[0]?.src||product.image;
 });
 
 const productAction = document.querySelector('.product-order .purchase-button');
@@ -178,10 +191,10 @@ if (productAction && mobilePurchase) {
 for (const gallery of document.querySelectorAll('[data-gallery]')) {
   const stage = gallery.querySelector('.gallery-images');
   const count = gallery.querySelector('[data-gallery-count]');
-  const thumbs = [...gallery.querySelectorAll('[data-image]')];
   if (!count) continue;
   stage.addEventListener('scroll', () => {
     if (!stage.clientWidth) return;
+    const thumbs=[...gallery.querySelectorAll('[data-image]')];
     const index = Math.min(thumbs.length - 1, Math.round(stage.scrollLeft / stage.clientWidth));
     count.textContent = `${index + 1} / ${thumbs.length}`;
     for (const [n, thumb] of thumbs.entries()) thumb.setAttribute('aria-pressed', String(n === index));
@@ -214,7 +227,7 @@ document.addEventListener('click', event => {
   const quick = event.target.closest('[data-quick]');
   if (quick) {
     const product = products.get(quick.dataset.quick);
-    const variant = product.variants.find(v => v.available);
+    const variant=defaultVariant(product);
     if (!variant) return;
     document.querySelector('#quick-content').innerHTML =
       `<div class="quick-product"><img src="${product.image}" alt=""><h3>${esc(product.name)}</h3></div>` + purchaseControls(product, variant);
