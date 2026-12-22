@@ -12,19 +12,36 @@ export const adminConfigured = () => Boolean(clientId() && clientSecret());
 // Map Shopify's actual rejection to a safe diagnostic. Never echo the response
 // body or any credentials, even when an upstream error contains submitted data.
 export function tokenError(status, raw, requestId='') {
-  const body=String(raw||'').slice(0,8000).toLowerCase();
+  const source=String(raw||'').slice(0,8000);
+  const body=source.toLowerCase();
   const known = [
     [/shop_not_permitted|not owned by the same|same organization|client credentials grant.*not (?:supported|allowed)/,'shop_not_permitted','The app and NBSS store must belong to the same Shopify organization to use client credentials. Create the app from the NBSS merchant organization, or use Shopify OAuth authorization.'],
     [/app_not_installed|not installed on (?:this|the) shop|application is not installed/,'app_not_installed','Install the released NBSS Staff Admin app on new-bedford.myshopify.com and approve its access scopes.'],
-    [/invalid_client_secret|invalid_client|client_secret.*(?:invalid|incorrect)|invalid.*client.secret|client.id.*(?:invalid|incorrect)|invalid.*client.id|client not found|could not find.*api key|unrecognized client|invalid api key|incorrect api key|invalid api.*secret/,'invalid_client','Shopify rejected the app credentials. Copy the Client ID and Client secret from the same installed NBSS Staff Admin app into Vercel Production; do not use the Headless Storefront token.'],
+    [/invalid_client_secret|invalid_client|client_secret.*(?:invalid|incorrect)|invalid.*client.secret|client.id.*(?:invalid|incorrect)|invalid.*client.id|client_(?:id|secret).*not valid|client.id.*not valid|client.secret.*not valid|client not found|could not find.*api key|unrecognized client|invalid api key|incorrect api key|invalid api.*secret/,'invalid_client','Shopify rejected the app credentials. Copy the Client ID and Client secret from the same installed NBSS Staff Admin app into Vercel Production; do not use the Headless Storefront token.'],
     [/unsupported_grant_type|invalid_grant/,'unsupported_grant','Shopify rejected the client credentials grant. Confirm the app is installed in the NBSS merchant organization and uses the supported client credentials flow.'],
     [/invalid_request|missing.*client|missing.*grant/,'invalid_request','Shopify rejected the token request. Verify the released app is installed and the two Dev Dashboard credential values are complete.']
   ];
   const match=known.find(([pattern])=>pattern.test(body));
   const reason=match?match[1]:'unclassified';
   const detail=match?match[2]:'Verify app installation, ownership and both Dev Dashboard credentials.';
+  // Retain only a bounded, redacted upstream explanation for otherwise
+  // ambiguous errors; omit arbitrary response headers, HTML and token payloads.
+  let explanation='';
+  if(reason==='invalid_request'||reason==='unclassified'){
+    let parsed=null;try{parsed=JSON.parse(source)}catch{}
+    let value=typeof parsed?.error_description==='string'?parsed.error_description:
+      typeof parsed?.error==='string'&&parsed.error.includes(' ')?parsed.error:
+      /^oauth error\s+\w+\s*:/i.test(source)?source.replace(/^oauth error\s+\w+\s*:\s*/i,''):'';
+    if(value&&!/[<>]/.test(value)){
+      for(const secret of [clientId(),clientSecret(),process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN,process.env.ADMIN_PASSWORD,process.env.ADMIN_SESSION_SECRET]){
+        if(secret)value=value.split(secret).join('[redacted]');
+      }
+      value=value.replace(/https?:\/\/\S+/gi,'[URL]').replace(/(?:shp[a-z]+_)?[\w.-]{16,}/gi,'[redacted]').replace(/[\r\n\t]+/g,' ').slice(0,240).trim();
+      if(value)explanation=' Shopify response: '+value;
+    }
+  }
   const reference=/^[a-zA-Z0-9_-]{8,100}$/.test(requestId)?' Request ID: '+requestId+'.':'';
-  return new Error('Shopify authentication failed (HTTP '+status+', '+reason+'). '+detail+reference);
+  return new Error('Shopify authentication failed (HTTP '+status+', '+reason+'). '+detail+explanation+reference);
 }
 async function getToken() {
   if (token && Date.now()<expiresAt-60000) return token;

@@ -32,6 +32,9 @@ test('Shopify token errors distinguish app ownership, install and credential pro
   assert.match(error.message,/invalid_client/);
   assert.doesNotMatch(error.message,/test-sensitive-value/);
   assert.match(error.message,/request-123456/);
+  const ambiguous=tokenError(400,JSON.stringify({error:'invalid_request',error_description:'The request is invalid. '+process.env.SHOPIFY_CLIENT_SECRET}));
+  assert.match(ambiguous.message,/The request is invalid/);
+  assert.doesNotMatch(ambiguous.message,/test-secret/);
 });
 test('configuration errors identify the relevant variable without revealing secrets',async()=>{
   const saved=process.env.ADMIN_PASSWORD, secret=process.env.ADMIN_SESSION_SECRET;
