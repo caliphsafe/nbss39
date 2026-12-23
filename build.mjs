@@ -5,9 +5,10 @@ import {syncCatalog} from './shopify.js';
 
 const dist = 'dist';
 const site = process.env.NBSS_SITE_URL || 'https://nbss39.vercel.app';
+if(process.env.VERCEL_ENV!=='preview')throw Error('Review fixture can only build as a Vercel preview');
 const config = {
-  domain: process.env.SHOPIFY_STORE_DOMAIN?.trim().toLowerCase(),
-  token: process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN?.trim()
+  domain: undefined,
+  token: undefined
 };
 if ((config.domain || config.token || process.env.VERCEL_ENV === 'production') &&
     (!/^[a-z0-9-]+\.myshopify\.com$/.test(config.domain || '') ||
@@ -130,4 +131,5 @@ await writeFile(join(dist, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"
   pages.map(page => `  <url><loc>${site + page.path}</loc></url>`).join('\n') + '\n</urlset>\n');
 await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/admin\nSitemap: ${site}/sitemap.xml\n`);
 console.log(`Built ${pages.length} pages in dist/`);
+
 

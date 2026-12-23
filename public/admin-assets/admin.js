@@ -1,3 +1,4 @@
+import {demo} from './review-fixture.js';
 import storeCatalog from '../catalog.js';
 import {descriptionFromHtml, descriptionToHtml, normalizeDescription} from '../description-text.js';
 import {
@@ -106,15 +107,9 @@ async function saveChanges(changes,onSaved=()=>{}){
   }
 }
 function showLogin(){ $('#app').hidden=true;$('#login').hidden=false;generation++;editor=null;products=[];selected.clear();view.innerHTML='';syncStatus('Saved changes automatically update the online store. Allow a little time for the new catalog to go live.');}
-function showApp(){ $('#login').hidden=true;$('#app').hidden=false;go('dashboard') }
-async function api(action,fields={}){
-  const response=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
-  const result=await response.json().catch(()=>({error:'Server returned an invalid response.'}));
-  if(response.status===401&&action!=='login'){showLogin();throw new Error('Staff session expired. Sign in again.')}
-  if(result.website)await reportWebsite(result.website);
-  if(!response.ok){const error=new Error(result.error||'Request failed.');error.catalogChanged=!!result.website;throw error}
-  return result.data??result;
-}
+function showApp(){ document.querySelector('#sync-note').textContent='ISOLATED REVIEW: fictitious data. All changes are temporary and never reach Shopify.'; $('#login').hidden=true;$('#app').hidden=false;go('dashboard') }
+async function api(action,fields={}){return demo(action,fields)}
+
 async function run(button,fn){
   if(button?.disabled)return;
   const text=button?.textContent;
