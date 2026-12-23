@@ -27,7 +27,11 @@
 <header class="top"><button type="button" id="menu" aria-label="Toggle management navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a href="/admin"><img class="brand" src="/images/nbss-logo.png" alt="New Bedford Ship Supply"></a><span>Staff Admin</span><a class="store-link" href="/" target="_blank" rel="noopener">View store</a><button id="logout" type="button">Sign out</button></header>
 <div class="workspace">
 <aside id="nav" aria-label="Staff navigation">
-<nav><button data-view="dashboard">Overview</button><button data-view="products">Products</button><button data-view="new">Add product</button><button data-view="bulk">Bulk upload</button><button data-view="inventory">Inventory</button><button data-view="orders">Orders</button><button data-view="discounts">Discounts</button><button data-view="archive">Archive</button><button data-view="settings">Settings</button></nav>
+<nav><button data-view="dashboard"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></span>Overview</button>
+<p class="nav-group">Catalog</p>
+<button data-view="products">Products</button><button data-view="new">Add product</button><button data-view="bulk">Bulk upload</button><button data-view="inventory">Inventory</button><button data-view="archive">Archive</button><button data-view="merchandising">Merchandising</button>
+<p class="nav-group">Commerce</p><button data-view="orders">Orders</button><button data-view="discounts">Discounts</button>
+<p class="nav-group">Management</p><button data-view="reports">Reports</button><button data-view="settings">Settings</button></nav>
 <div class="side-bottom"><p>Shopify is the source of truth.</p><a href="https://admin.shopify.com/store/new-bedford" target="_blank" rel="noopener">Open Shopify Admin</a></div>
 </aside>
 <main id="main">
@@ -40,3 +44,4 @@
 </div>
 </body>
 </html>
+

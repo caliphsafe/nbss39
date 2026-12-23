@@ -37,7 +37,7 @@ const whole=v=>{if(v===''||v==null||!Number.isSafeInteger(Number(v))||Number(v)<
 const category=v=>{if(!types.includes(v))throw new Error('Choose an NBSS category.');return v};
 const status=v=>{if(!['ACTIVE','DRAFT','ARCHIVED'].includes(v))throw new Error('Invalid status.');return v};
 const list=v=>Array.isArray(v)?v:[];
-const productFields='id title handle status productType vendor descriptionHtml tags totalInventory featuredImage{url altText} priceRangeV2{minVariantPrice{amount currencyCode} maxVariantPrice{amount}}';
+const productFields='id title handle status productType vendor descriptionHtml tags totalInventory options{name optionValues{name}} featuredImage{url altText} priceRangeV2{minVariantPrice{amount currencyCode} maxVariantPrice{amount}}';
 const variantFields='id title price compareAtPrice sku inventoryQuantity selectedOptions{name value} inventoryItem{id tracked}';
 const mediaFields='id alt status mediaContentType preview{image{url}}';
 const attempts=new Map();
@@ -791,7 +791,7 @@ const actions={
 
     const protectedPrefixes=[
       defaultColorTag,
-      disabledColorTag
+      disabledColorTag, 'NBSS_MERCH_RANK:', 'NBSS_FEATURED'
     ];
 
     product.tags=product.tags.filter(tag=>
@@ -888,6 +888,15 @@ const actions={
       }
     }
 
+    if(Object.hasOwn(b,'merchRank')){
+      product.tags=product.tags.filter(t=>!/^NBSS_MERCH_RANK:/i.test(t));
+      if(b.merchRank!==''){const rank=whole(b.merchRank);if(rank<1||rank>999)throw new Error('Choose a display priority from 1 to 999.');product.tags.push('NBSS_MERCH_RANK:'+rank)}
+    }
+    if(Object.hasOwn(b,'featured')){
+      if(typeof b.featured!=='boolean')throw new Error('Invalid featured setting.');
+      product.tags=product.tags.filter(t=>t.toUpperCase()!=='NBSS_FEATURED');
+      if(b.featured)product.tags.push('NBSS_FEATURED');
+    }
     product.tags=[...new Set(product.tags)];
 
     delete product.productType;
@@ -1483,48 +1492,20 @@ const actions={
 
   async discountCreate(b){
     const code=str(b.code,100);
-    const percent=Number(b.percent);
-
-    if(
-      !code||
-      !Number.isFinite(percent)||
-      percent<=0||
-      percent>100
-    ){
-      throw new Error(
-        'Enter a code and a percentage from 1 to 100.'
-      );
-    }
-
+    const kind=b.kind||'percent',amount=Number(kind==='fixed'?b.amount:b.percent);
+    if(!code||!['fixed','percent'].includes(kind)||!Number.isFinite(amount)||amount<=0||(kind==='percent'&&amount>100)||(kind==='fixed'&&amount>1000000))throw new Error('Enter a valid discount code and value.');
+    const startsAt=b.startsAt?new Date(b.startsAt):new Date();
+    if(!Number.isFinite(startsAt.getTime()))throw new Error('Choose a valid start date.');
+    const products=[...new Set(list(b.productIds).map(x=>id(x,'Product')))];
+    if(products.length>250)throw new Error('Choose at most 250 eligible products.');
     const basicCodeDiscount={
-      title:code,
-      code,
-      startsAt:new Date().toISOString(),
-      context:{all:'ALL'},
-      customerGets:{
-        value:{
-          percentage:percent/100
-        },
-        items:{all:true}
-      },
+      title:code,code,startsAt:startsAt.toISOString(),context:{all:'ALL'},
+      customerGets:{value:kind==='fixed'?{discountAmount:{amount:money(amount),appliesOnEachItem:false}}:{percentage:amount/100},
+        items:products.length?{products:{productsToAdd:products}}:{all:true}},
       appliesOncePerCustomer:!!b.once
     };
-
-    if(b.endsAt){
-      const date=new Date(b.endsAt);
-
-      if(
-        !Number.isFinite(date.getTime())||
-        date<=new Date()
-      ){
-        throw new Error(
-          'Choose a future expiration.'
-        );
-      }
-
-      basicCodeDiscount.endsAt=date.toISOString();
-    }
-
+    if(b.endsAt){const end=new Date(b.endsAt);if(!Number.isFinite(end.getTime())||end<=startsAt||end<=new Date())throw new Error('Choose an expiration after the start and current time.');basicCodeDiscount.endsAt=end.toISOString()}
+    if(b.minimum!==''&&b.minimum!=null&&Number(b.minimum)>0)basicCodeDiscount.minimumRequirement={subtotal:{greaterThanOrEqualToSubtotal:money(b.minimum)}};
     if(b.limit){
       basicCodeDiscount.usageLimit=whole(b.limit);
     }
@@ -1601,6 +1582,8 @@ export default async function handler(req,res){
     'X-Robots-Tag',
     'noindex, nofollow'
   );
+
+  if(process.env.VERCEL_ENV==='preview')return res.status(403).json({error:'Staff operations are disabled in preview deployments.'});
 
   if(req.method!=='POST'){
     return res.status(405).json({
@@ -1779,3 +1762,4 @@ export default async function handler(req,res){
     });
   }
 }
+

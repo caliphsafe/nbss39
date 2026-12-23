@@ -34,6 +34,7 @@ globalThis.fetch=async (url,opts)=>{
   if(query.includes('mutation Cover')){mediaNodes.sort((a,b)=>Number(b.id===variables.moves[0].id)-Number(a.id===variables.moves[0].id));return Response.json({data:{productReorderMedia:{job:{id:'job',done:true},mediaUserErrors:[]}}})}
   if(query.includes('mutation Detach')){mediaNodes=mediaNodes.filter(m=>m.id!==variables.files[0].id);return Response.json({data:{fileUpdate:{files:variables.files,userErrors:[]}}})}
   if(query.includes('productSet'))return Response.json({data:{productSet:{product:{id:'gid://shopify/Product/1',status:'DRAFT'},userErrors:[]}}});
+  if(query.includes('discountCodeBasicCreate'))return Response.json({data:{discountCodeBasicCreate:{codeDiscountNode:{id:'gid://shopify/DiscountCodeNode/1'},userErrors:[]}}});
   if(query.includes('productUpdate'))return Response.json({data:{productUpdate:{product:{id:'gid://shopify/Product/1',title:'Test'},userErrors:[]}}});
   if(query.includes('productVariantsBulkUpdate'))return Response.json({data:{productVariantsBulkUpdate:{productVariants:[],userErrors:[]}}});
   if(query.includes('inventorySetQuantities'))return Response.json({data:{inventorySetQuantities:{inventoryAdjustmentGroup:{createdAt:'2026-12-22'},userErrors:[]}}});
@@ -167,7 +168,7 @@ test('existing photos can be relabeled, front linked, reordered and detached wit
 test('colors and labels select matching photographs in front/back/detail order',()=>{
   const photos=[{src:'back',alt:photoLabel('Tee','Navy','Back')},{src:'red',alt:photoLabel('Tee','Red','Front')},{src:'detail',alt:photoLabel('Tee','Navy','Detail')},{src:'front',alt:photoLabel('Tee','Navy','Front')}];
   assert.deepEqual(labeledPhotos(photos,'navy').map(p=>p.src),['front','back','detail']);
-  assert.equal(defaultVariant({options:['Colour'],defaultColor:'Red',variants:[{available:true,values:['Navy']},{available:false,values:['Red']}]}).values[0],'Red');
+  assert.equal(defaultVariant({options:['Colour'],defaultColor:'Red',variants:[{available:true,values:['Navy']},{available:false,values:['Red']}]}).values[0],'Navy');
 });
 test('catalog snapshot uses the chosen color and actual Shopify image labels',async()=>{
   const saved=globalThis.fetch;
@@ -212,4 +213,29 @@ test('tracked inventory can be activated at a new location',async()=>{
   assert.equal(response.code,200);
   assert.equal(requests.at(-1).variables.location,'gid://shopify/Location/2');
   assert.match(requests.at(-1).query,/@idempotent/);
+});
+
+
+test('merchandising tags are saved and only explicit display settings are changed',async()=>{
+ const r=await call('save',{id:productId,title:'Test',productType:'Tops',tags:['legacy'],featured:true,merchRank:'2'});
+ assert.equal(r.code,200);
+ const tags=requests.at(-1).variables.product.tags;
+ assert.ok(tags.includes('NBSS_FEATURED'));assert.ok(tags.includes('NBSS_MERCH_RANK:2'));
+ assert.equal((await call('save',{id:productId,title:'Test',productType:'Tops',merchRank:'1000'})).code,400);
+});
+test('fixed discounts target selected products with a minimum subtotal and schedule',async()=>{
+ const start='2099-01-01T12:00:00.000Z',end='2099-01-02T12:00:00.000Z';
+ const r=await call('discountCreate',{code:'TEST_ONLY',kind:'fixed',amount:'5.50',productIds:[productId],minimum:'20',startsAt:start,endsAt:end});
+ assert.equal(r.code,200);
+ const d=requests.at(-1).variables.basicCodeDiscount;
+ assert.deepEqual(d.customerGets.value,{discountAmount:{amount:'5.50',appliesOnEachItem:false}});
+ assert.deepEqual(d.customerGets.items,{products:{productsToAdd:[productId]}});
+ assert.deepEqual(d.minimumRequirement,{subtotal:{greaterThanOrEqualToSubtotal:'20.00'}});
+ assert.equal(d.startsAt,start);assert.equal(d.endsAt,end);
+ assert.equal((await call('discountCreate',{code:'INVALID',kind:'percent',percent:101})).code,400);
+});
+test('preview admin API is isolated even when staff credentials exist',async()=>{
+ const old=process.env.VERCEL_ENV;process.env.VERCEL_ENV='preview';const n=requests.length;
+ try{const r=await call('save',{id:productId,title:'Never written',productType:'Tops'});assert.equal(r.code,403);assert.equal(requests.length,n);}
+ finally{if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old;}
 });

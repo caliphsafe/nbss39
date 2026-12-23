@@ -538,7 +538,13 @@ function campaign(title, image, href, heading = 'h2') {
   </section>`;
 }
 
-const categoryProducts = category => catalog.filter(p => p.cat === category);
+const merchandisingRank = p => {
+  const tag=(p.tags||[]).find(t=>/^NBSS_MERCH_RANK:/i.test(t));
+  return tag ? Number(tag.split(':')[1]) || Infinity : Infinity;
+};
+const displayPriority = list => [...list].sort((a,b)=>merchandisingRank(a)-merchandisingRank(b)||0);
+const categoryProducts = category => displayPriority(catalog.filter(p => p.cat === category));
+const featuredProducts = () => displayPriority(catalog.filter(p=>p.cat!==5&&(p.tags||[]).includes('NBSS_FEATURED')));
 export const collectionLabel = slug => sections.find(([key]) => key === slug)?.[1];
 
 function rail(title, products, href = '/shop#gear') {
@@ -578,7 +584,7 @@ function waterfrontRail() {
 
 export function home() {
   return `${campaign('Made of the Ocean.', homeSlides[0], '/shop#gear', 'h1')}
-  ${rail('Best Sellers', matchingProducts().slice(0, 4), sectionLink('best-sellers'))}
+  ${featuredProducts().length ? rail('Featured Gear', featuredProducts().slice(0,4), '/shop#gear') : rail('Best Sellers', matchingProducts().slice(0, 4), sectionLink('best-sellers'))}
   ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, sectionLink('hats'))}
   ${rail('Headwear', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
   ${campaign('Outerwear', outerwearImage, sectionLink('outerwear'))}
@@ -667,6 +673,7 @@ export function matchingProducts({category = 0, collection = '', query = '', sor
   const list = catalog.filter(p => p.cat !== 5 && (!category || p.cat === category) && (!section || section[2](p)) &&
     (!size || p.variants.some(v => v.available && v.values[sizeIndex(p)] === size)) &&
     words.every(word => searchTerms([p.name, cats[p.cat], ...p.variants.map(v => v.name)].join(' ')).includes(word)));
+  if (sort === 'featured' && (category || (collection && collection !== 'best-sellers'))) return displayPriority(list);
   if (sort === 'low') list.sort((a,b) => a.price - b.price);
   if (sort === 'high') list.sort((a,b) => b.price - a.price);
   if (sort === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
@@ -1526,3 +1533,4 @@ export function contact() {
     </form>
   </section>`;
 }
+
