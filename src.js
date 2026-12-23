@@ -1,5 +1,5 @@
 import './commerce.js';
-import {card, collectionLabel, matchingProducts, results, shopLink, shopState} from './pages.js';
+import {card, collectionLabel, currency, matchingProducts, predictiveProducts, productPath, results, shopLink, shopState} from './pages.js';
 
 // Keep the links shared from the original storefront working.
 if (/^#\/(?:shop(?:\?.*)?|about|contact)?$/.test(location.hash)) {
@@ -13,6 +13,113 @@ function updateNavigation() {
 updateNavigation();
 window.addEventListener('scroll', updateNavigation, {passive:true});
 window.addEventListener('pageshow', updateNavigation);
+
+// The header search stays on the current page until a product is selected.
+const predictive = document.querySelector('[data-predictive-search]');
+if (predictive) {
+  const trigger = predictive.querySelector('[data-search-trigger]');
+  const panel = predictive.querySelector('.predictive-search-panel');
+  const form = panel.querySelector('form');
+  const field = form.querySelector('input');
+  const status = panel.querySelector('[role="status"]');
+  const list = panel.querySelector('ul');
+  const viewport = window.visualViewport;
+  const links = () => [...list.querySelectorAll('a')];
+
+  function fitPanel() {
+    if (panel.hidden) return;
+    const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+    panel.style.maxHeight = Math.max(0, bottom - panel.getBoundingClientRect().top - 8) + 'px';
+  }
+
+  function updatePredictions() {
+    const query = field.value.trim();
+    const matches = predictiveProducts(query);
+    list.replaceChildren();
+    status.textContent = !query ? 'Start typing to find products.' : matches.length
+      ? matches.length + (matches.length === 1 ? ' product' : ' products')
+      : 'No matching products. Try another search.';
+
+    for (const product of matches) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = productPath(product);
+      if (product.image) {
+        const img = document.createElement('img');
+        img.src = product.image;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.width = 64;
+        img.height = 72;
+        link.append(img);
+      }
+      const copy = document.createElement('span');
+      const title = document.createElement('strong');
+      title.textContent = product.name;
+      const price = document.createElement('span');
+      price.className = 'predictive-search-price';
+      price.textContent = (product.from ? 'From ' : '') + currency.format(product.price);
+      copy.append(title, price);
+      link.append(copy);
+      item.append(link);
+      list.append(item);
+    }
+    list.scrollTop = 0;
+    fitPanel();
+  }
+
+  function closeSearch(restoreFocus = false) {
+    if (panel.hidden) return;
+    panel.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) trigger.focus();
+  }
+
+  trigger.addEventListener('click', event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!panel.hidden) return closeSearch(true);
+    panel.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    updatePredictions();
+    field.focus({preventScroll:true});
+    fitPanel();
+  });
+
+  panel.querySelector('[data-search-close]').addEventListener('click', () => closeSearch(true));
+  field.addEventListener('input', updatePredictions);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const first = links()[0];
+    if (first) first.focus();
+  });
+  predictive.addEventListener('keydown', event => {
+    if (panel.hidden || event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSearch(true);
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const items = links();
+      if (!items.length || (!items.includes(event.target) && event.target !== field)) return;
+      event.preventDefault();
+      const index = items.indexOf(event.target);
+      const next = event.key === 'ArrowDown' ? index + 1 : index < 0 ? items.length - 1 : index - 1;
+      if (next < 0 || next >= items.length) field.focus({preventScroll:true});
+      else items[next].focus();
+    }
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!predictive.contains(event.target)) closeSearch();
+  });
+  predictive.addEventListener('focusout', event => {
+    if (event.relatedTarget && !predictive.contains(event.relatedTarget)) closeSearch();
+  });
+  window.addEventListener('resize', fitPanel);
+  window.addEventListener('scroll', fitPanel, {passive:true});
+  viewport?.addEventListener('resize', fitPanel);
+  viewport?.addEventListener('scroll', fitPanel);
+  window.addEventListener('pageshow', event => { if (event.persisted) closeSearch(); });
+}
 
 const search = document.querySelector('#search');
 if (search) {

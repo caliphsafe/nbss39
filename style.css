@@ -38,6 +38,24 @@ button:disabled { opacity:.55;cursor:not-allowed }
 .icon-button { display:inline-grid;place-items:center;min-width:39px;min-height:39px;padding:5px;border:0;background:transparent;color:inherit }
 .icon-button:hover { color:var(--red) }
 .bag-trigger { display:inline-flex;gap:3px;font-size:11px }
+.predictive-search { position:relative;display:flex;align-items:center;height:var(--nav-height) }
+.predictive-search-panel { position:absolute;top:100%;right:0;width:min(390px,calc(100vw - 24px));display:flex;flex-direction:column;max-height:calc(100dvh - var(--nav-height) - 8px);background:var(--paper);color:var(--ink);text-shadow:none;border:1px solid var(--line);box-shadow:0 8px 20px #101d2d1a;z-index:2;overflow:hidden }
+.predictive-search-form { display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-shrink:0 }
+.predictive-search-form input { flex:1;min-width:0;border:0;background:transparent;padding:8px 3px;font-size:16px }
+.predictive-search-form input:focus { outline-offset:0 }
+.predictive-search-status { padding:10px 14px;font-size:12px;color:var(--navy);flex-shrink:0 }
+.predictive-search-results { list-style:none;padding:0;margin:0;max-height:440px;min-height:0;overflow-y:auto;overscroll-behavior:contain }
+.predictive-search-results a { display:flex;align-items:center;gap:12px;padding:8px 14px;min-height:72px;border-top:1px solid var(--line) }
+.predictive-search-results a:hover,.predictive-search-results a:focus-visible { background:var(--wash) }
+.predictive-search-results a:focus-visible { outline-offset:-3px }
+.predictive-search-results img { width:64px;height:72px;object-fit:contain;background:white;flex:none }
+.predictive-search-results strong { font-size:13px;font-weight:500;display:block;line-height:1.35 }
+.predictive-search-price { display:block;font-size:12px;margin-top:4px }
+@media (max-width:760px) {
+  .site-header:has(.predictive-search-panel:not([hidden])) { position:relative }
+  .predictive-search { position:static }
+  .predictive-search-panel { right:0;left:0;width:100%;border-inline:0 }
+}
 .masthead-local { display:flex;align-items:center;justify-content:center;gap:7px;height:var(--local-height);border-bottom:1px solid var(--line);font-size:8px;text-transform:uppercase;letter-spacing:.09em }
 .masthead-local span,.masthead-local time { border-left:1px solid currentColor;padding-left:7px }
 .masthead-overlay .masthead-local { border-color:transparent }

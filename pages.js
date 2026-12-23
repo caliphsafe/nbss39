@@ -61,7 +61,19 @@ export function shell(path, content) {
     </div>
     <a class="brand" href="/" aria-label="New Bedford Ship Supply home">${logo}</a>
     <div class="header-tools">
-      <a class="icon-button" href="/search" aria-label="Search">${searchIcon}</a>
+      <div class="predictive-search" data-predictive-search>
+        <a class="icon-button" href="/search" aria-label="Search" aria-expanded="false" aria-controls="predictive-search-panel" data-search-trigger>${searchIcon}</a>
+        <section class="predictive-search-panel" id="predictive-search-panel" aria-label="Product search" hidden>
+          <form class="predictive-search-form" role="search" action="/search">
+            <label class="visually-hidden" for="predictive-search-input">Search products</label>
+            ${searchIcon}
+            <input id="predictive-search-input" name="q" type="search" placeholder="Search products" autocomplete="off" enterkeyhint="search">
+            <button type="button" class="icon-button" data-search-close aria-label="Close search">${closeIcon}</button>
+          </form>
+          <p class="predictive-search-status" role="status" aria-live="polite">Start typing to find products.</p>
+          <ul class="predictive-search-results" aria-label="Matching products"></ul>
+        </section>
+      </div>
       <a class="icon-button account-trigger" href="${base}/account" aria-label="Account">${accountIcon}</a>
       <a class="icon-button bag-trigger" href="${base}/cart" data-open="bag-panel" aria-label="Shopping bag">${bag}<span data-bag-count>0</span></a>
     </div>
@@ -659,6 +671,28 @@ export function matchingProducts({category = 0, collection = '', query = '', sor
   if (sort === 'high') list.sort((a,b) => b.price - a.price);
   if (sort === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
   return list;
+}
+
+// Preserve the shop's exclusions and synonyms, including partial words during typing.
+export function predictiveProducts(query) {
+  const raw = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const words = raw(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const normalized = searchTerms(query).split(/\s+/).filter(Boolean);
+  const matches = new Set(matchingProducts({query}));
+  return matchingProducts().filter(p => {
+    const haystack = [p.name, cats[p.cat], ...p.variants.map(v => v.name)].join(' ');
+    const searchable = raw(haystack) + ' ' + searchTerms(haystack);
+    return (normalized.length && matches.has(p)) || words.every(word => searchable.includes(word));
+  }).sort((a, b) => {
+    const term = raw(query);
+    const rank = p => {
+      const name = raw(p.name);
+      return name === term ? 0 : name.startsWith(term) ? 1 :
+        (' ' + name).includes(' ' + term) ? 2 : name.includes(term) ? 3 : 4;
+    };
+    return rank(a) - rank(b);
+  });
 }
 
 export function shopState(search) {
