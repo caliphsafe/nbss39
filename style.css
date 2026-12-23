@@ -696,7 +696,7 @@ input:focus-visible + span {
   --pdp-red: #bf3038;
   --pdp-border: #d9dee2;
   --pdp-muted: #69717a;
-  --pdp-background: #f5f5f5;
+  --pdp-background: #ffffff;
 
   max-width: 1680px;
   margin-inline: auto;
@@ -1570,7 +1570,7 @@ dialog.product-image-viewer::backdrop {
   min-width: 0;
   padding: 20px;
   overflow: auto;
-  background: #f5f5f5;
+  background: #ffffff;
 }
 
 .product-image-viewer [data-viewer-image] {
@@ -1650,16 +1650,16 @@ dialog.product-image-viewer::backdrop {
 
 .product-image-viewer.is-zoomed
 .product-viewer-stage {
-  display: block;
+  display: grid;
   overflow: auto;
 }
 
 .product-image-viewer.is-zoomed
 [data-viewer-image] {
-  width: 180%;
-  min-width: 180%;
-  max-width: none;
-  max-height: none;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
   height: auto;
   cursor: zoom-out;
 }
