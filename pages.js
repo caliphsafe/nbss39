@@ -1177,8 +1177,7 @@ export function product(p) {
           featuredHandles.has(q.handle)
       );
 
-  const description = (p.description || [])
-    .filter(Boolean);
+  const description = p.descriptionText ?? (p.description || []).join('\n\n');
 
   return `
     <section
@@ -1366,7 +1365,7 @@ export function product(p) {
 
           <div class="product-details">
 
-            ${description.length
+            ${description.trim().length
               ? `
                 <details
                   class="product-description product-accordion"
@@ -1380,11 +1379,7 @@ export function product(p) {
                     ></span>
                   </summary>
 
-                  <div class="product-accordion-content">
-                    ${description.map(
-                      line => `<p>${esc(line)}</p>`
-                    ).join('')}
-                  </div>
+                  <div class="product-accordion-content product-description-text">${esc(description)}</div>
                 </details>
               `
               : ''

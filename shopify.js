@@ -1,3 +1,4 @@
+import {descriptionFromHtml} from './description-text.js';
 import {
   colorOption,
   colorKey,
@@ -61,6 +62,7 @@ const productFields = `
   handle
   title
   description
+  descriptionHtml
   productType
   tags
   createdAt
@@ -407,6 +409,7 @@ export async function syncCatalog(config) {
         variantCover ||
         product.featuredImage?.url;
 
+      const descriptionText = descriptionFromHtml(product.descriptionHtml, product.description);
       catalog.push({
         handle: product.handle,
 
@@ -450,10 +453,8 @@ export async function syncCatalog(config) {
           variant => variant.price !== price
         ),
 
-        description: String(
-          product.description || ''
-        )
-          .replace(/\r\n/g, '\n')
+        descriptionText,
+        description: descriptionText
           .split(/\n+/)
           .map(line => line.trim())
           .filter(Boolean),

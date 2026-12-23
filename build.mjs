@@ -41,7 +41,7 @@ await cp('public', dist, {recursive: true});
 for (const file of ['tops.jpg', 'bottoms.jpg', 'headwear.jpg', 'outerwear.jpg', 'youth.jpg']) {
   await cp(file, join(dist, 'images', file));
 }
-for (const file of ['src.js', 'style.css', 'pages.js', 'commerce.js', 'shopify.js', 'photo-labels.js']) await cp(file, join(dist, file));
+for (const file of ['src.js', 'style.css', 'pages.js', 'commerce.js', 'shopify.js', 'photo-labels.js', 'description-text.js']) await cp(file, join(dist, file));
 await writeFile(join(dist, 'catalog.js'), `export default ${JSON.stringify(catalog)};\n`);
 
 await writeFile(join(dist, 'shopify-config.js'), `export default ${JSON.stringify(config.token ? config : null)};\n`);
@@ -86,7 +86,7 @@ const pages = [
   ...catalog.map(p => ({
     path: '/products/' + p.handle,
     title: p.name + ' | New Bedford Ship Supply',
-    description: p.description[0],
+    description: p.description[0] || p.name,
     content: product(p),
     image: p.image,
     schema: {

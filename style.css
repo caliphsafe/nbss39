@@ -1472,6 +1472,11 @@ input:focus-visible + span {
   line-height: 1.85;
 }
 
+.product-detail-v2 .product-description-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .product-detail-v2 .product-accordion-content p {
   margin: 0 0 10px;
   font-size: inherit;

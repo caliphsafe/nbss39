@@ -683,3 +683,9 @@ select[data-photo-color] {
 }
 
 
+
+
+/* Product details edit in the same readable text style as the storefront. */
+.description-editor textarea { min-height: 235px; font: 400 13px/1.85 Arial,Helvetica,sans-serif; color:#69717a; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4; }
+.description-editor .small { font-weight:400; }
+@media(max-width:680px){.description-editor textarea{font-size:16px;}}

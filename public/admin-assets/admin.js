@@ -1,3 +1,4 @@
+import {descriptionFromHtml, descriptionToHtml, normalizeDescription} from '../description-text.js';
 import {
   views,
   colorOption,
@@ -99,7 +100,7 @@ function panel(title,body){return '<section class="panel"><h2>'+title+'</h2>'+bo
 function load(){clearPhotoPreviews();view.innerHTML='<p class="loading">Loading from Shopify…</p>'}
 const formVal=(form,name)=>form.elements[name]?.value??'';
 const split=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
-const description=v=>v.split(/\n\n+/).map(p=>'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('');
+const descriptionEditor=(value='')=>'<label class="wide description-editor">Product description<textarea name="description" rows="10" aria-describedby="description-help">\n'+esc(value)+'</textarea><span id="description-help" class="small">Type normally. Press Enter for a new line, or Enter twice for a blank line. The product page keeps your spacing.</span></label>';
 function selectedCategory(p){const tag=(p.tags||[]).find(t=>/^NBSS_CATEGORY:/i.test(t));if(tag)return tag.split(':').slice(1).join(':');if(categories.includes(p.productType))return p.productType;const s=[p.title,p.productType,...(p.tags||[])].join(' ').toLowerCase();if(/\b(youth|kids?|children|toddler)\b/.test(s))return 'Youth';if(/\b(hats?|caps?|beanies?|headwear|trucker)\b/.test(s))return 'Headwear';if(/\b(pants|bottoms|joggers?|shorts|sweatpants|trousers)\b/.test(s))return 'Bottoms';if(/\b(outerwear|jackets?|hooded|hoodies?|sweatshirts?|fleeces?|vests?|pullovers?)\b/.test(s))return 'Outerwear';if(/\b(tops?|t-shirts?|tees?|shirts?|henleys?|polos?|long sleeve)\b/.test(s))return 'Tops';if(/\b(shop goods|accessories|stickers?|patches?|decals?|mugs?)\b/.test(s))return 'Shop Goods';return p.productType||''}
 async function go(name,id){
   if(!titles[name])return;
@@ -434,7 +435,7 @@ function renderPhotoPicker(form){
     return '<div class="photo-upload-row" data-upload-index="'+i+'"><span class="photo-file"><img src="'+esc(url)+'" alt=""><strong>'+esc(file.name)+'</strong></span>'+photoControls(colors,color,old[i]?.view||fileRole(file.name,position))+'</div>';
   }).join('')+'</div><p class="small">Choose the actual garment color and view for each file. A front photo becomes the primary image for that color. Leave the color blank for general photos.</p>':'';
 }
-function newFields(){return '<div class="field-grid"><label class="wide">Product name<input name="title" required maxlength="250"></label><label>Category<select required name="productType">'+typeOptions()+'</select></label><label>Vendor<input name="vendor" value="New Bedford Ship Supply"></label><label>Price (USD)<input name="price" type="number" min="0" step=".01" required></label><label>Inventory location<select name="locationId" required>'+locationOptions()+'</select></label><label>Sizes (comma separated)<input name="sizes" placeholder="S, M, L, XL"></label><label>Colors (comma separated)<input name="colors" placeholder="Navy, Red"></label><label>Initial stock per variant<input name="quantity" type="number" min="0" step="1" value="0" required></label><label>Tags (comma separated)<input name="tags"></label><label class="wide">Description<textarea name="description" rows="6"></textarea></label></div>'}
+function newFields(){return '<div class="field-grid"><label class="wide">Product name<input name="title" required maxlength="250"></label><label>Category<select required name="productType">'+typeOptions()+'</select></label><label>Vendor<input name="vendor" value="New Bedford Ship Supply"></label><label>Price (USD)<input name="price" type="number" min="0" step=".01" required></label><label>Inventory location<select name="locationId" required>'+locationOptions()+'</select></label><label>Sizes (comma separated)<input name="sizes" placeholder="S, M, L, XL"></label><label>Colors (comma separated)<input name="colors" placeholder="Navy, Red"></label><label>Initial stock per variant<input name="quantity" type="number" min="0" step="1" value="0" required></label><label>Tags (comma separated)<input name="tags"></label>'+descriptionEditor()+'</div>'}
 function renderNew(){view.innerHTML=panel('Create a draft','<form id="new-form">'+newFields()+'<label class="upload">Product images (first image is cover)<input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif" multiple></label>'+photoPicker+'<p class="small">All size and color combinations will be created. Verify stock and photos before publishing.</p><div class="actions"><button class="primary">Create draft in Shopify</button></div></form>')}
 async function upload(files,title,labels=[]){
   const result=[];
@@ -461,7 +462,7 @@ function values(form) {
     colors: split(formVal(form, 'colors')),
     quantity: formVal(form, 'quantity'),
     tags: split(formVal(form, 'tags')),
-    descriptionHtml: description(
+    descriptionHtml: descriptionToHtml(
       formVal(form, 'description')
     )
   };
@@ -927,16 +928,7 @@ function renderEditor() {
 
         </label>
 
-        <label class="wide">
-
-          Product description (HTML retained)
-
-          <textarea
-            rows="7"
-            name="descriptionHtml"
-          >${esc(p.descriptionHtml)}</textarea>
-
-        </label>
+        ${descriptionEditor(descriptionFromHtml(p.descriptionHtml))}
 
       </div>
 
@@ -1290,10 +1282,9 @@ document.addEventListener('submit',e=>{
           formVal(f, 'tags')
         ),
 
-        descriptionHtml: formVal(
-          f,
-          'descriptionHtml'
-        ),
+        descriptionHtml: normalizeDescription(formVal(f, 'description')) === descriptionFromHtml(editor.descriptionHtml)
+          ? editor.descriptionHtml || ''
+          : descriptionToHtml(formVal(f, 'description')),
 
         colorAvailability
 
