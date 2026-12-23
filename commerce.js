@@ -269,6 +269,7 @@ bagContent.addEventListener('click', async event => {
   button.disabled = true;
   status.textContent = 'Opening Shopify checkout…';
   try {
+    if(!shopify)throw new Error('Checkout is disabled in this preview.');
     const url = await checkoutUrl(shopify, entries);
     if (button.isConnected) location.assign(url);
   } catch (error) {
