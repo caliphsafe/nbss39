@@ -11,7 +11,7 @@ import {
 export const base = 'https://nbshipsupply.com';
 const cats = ['All', 'Tops', 'Outerwear', 'Bottoms', 'Headwear', 'Youth', 'Shop Goods'];
 const sections = [
-  ['best-sellers', 'Best Sellers', () => true],
+  ['best-sellers', 'Featured Gear', () => true],
   ['hats', 'Headwear', p => p.cat === 4],
   ['outerwear', 'Outerwear', p => p.cat === 2],
   ['shirts', 'Tops', p => p.cat === 1],
@@ -57,7 +57,7 @@ export function shell(path, content) {
   return `<div class="masthead${path === '/' ? ' masthead-overlay' : ''}">
   <header class="site-header">
     <div class="header-menu">
-      <button class="icon-button" type="button" data-open="menu-panel" aria-label="Open menu">${menuIcon}</button>
+      <button class="icon-button mobile-menu-toggle" type="button" data-open="menu-panel" aria-label="Open menu">${menuIcon}</button><nav class="desktop-nav" aria-label="Main navigation"><details><summary>Shop</summary><div class="nav-dropdown"><a href="/shop">All Gear</a>${sections.filter(([slug])=>slug!=='best-sellers').map(([slug,label])=>`<a href="${sectionLink(slug)}">${label}</a>`).join('')}</div></details><details><summary>Explore</summary><div class="nav-dropdown"><a href="/about">Our Story</a><a href="/supplies">Supplies &amp; Chandlery</a><a href="/contact">Visit Us</a></div></details></nav>
     </div>
     <a class="brand" href="/" aria-label="New Bedford Ship Supply home">${logo}</a>
     <div class="header-tools">
@@ -75,8 +75,8 @@ export function shell(path, content) {
     <div class="drawer-inner">
       <nav class="menu-links" aria-label="Main navigation">
         <a href="/">Home</a>
-        <a href="/shop">Shop</a>
-        <div class="menu-subgroup">${sections.map(([slug, label]) => `<a href="${sectionLink(slug)}">${label}</a>`).join('')}</div>
+        <a href="/search">Search gear</a><a href="/shop">All Gear</a>
+        <div class="menu-subgroup">${sections.filter(([slug])=>slug!=='best-sellers').map(([slug, label]) => `<a href="${sectionLink(slug)}">${label}</a>`).join('')}</div>
         <a href="/about">About</a>
         <div class="menu-subgroup"><a href="/about">Our Story</a><a href="/supplies">Supplies &amp; Chandlery</a></div>
         <a href="/contact">Contact</a>
@@ -91,7 +91,7 @@ export function shell(path, content) {
       <div><a href="/" aria-label="NBSS home">${logo}</a><p>New Bedford, Massachusetts<br>On Front Street since 1939.</p></div>
       <div><h2>Explore</h2><a href="/shop">Shop all gear</a><a href="/about">Our Story Since 1939</a><a href="/contact">Contact</a></div>
       <div><h2>Customer care</h2><a href="/policies/refund-policy">Returns</a><a href="/policies/privacy-policy">Privacy</a><a href="/policies/terms-of-service">Terms</a></div>
-      <div><h2>Find us</h2><p>108 Front Street<br>New Bedford, MA 02740</p></div>
+      <div><h2>Find us</h2><p>108 Front Street<br>New Bedford, MA 02740</p><a href="tel:+15089942961">(508) 994-2961</a><a href="mailto:help@nbshipsupply.com">help@nbshipsupply.com</a><a href="/contact">Plan your visit</a></div>
     </div>
     <div class="footer-bottom"><span>© ${new Date().getFullYear()} New Bedford Ship Supply</span><span>41°38′ N / 70°55′ W</span></div>
   </footer>`;
@@ -501,6 +501,7 @@ export function card(p) {
       <span>${price(p)}</span>
     </a>
 
+    ${visibleColors.length>1 ? `<div class="card-colors" aria-label="Preview available colors">${visibleColors.map(color=>{const photos=colorGallery(p,color,undefined,true);return photos.length?`<button type="button" data-card-color="${esc(color)}" data-card-src="${esc(photos[0].src)}" data-card-secondary="${esc(photos[1]?.src||photos[0].src)}" aria-pressed="false">${esc(color)}</button>`:'';}).join('')}</div>` : ''}
     ${note
       ? `<p class="product-note${soldOut ? ' sold-out-note' : ''}">
           ${note}
@@ -530,7 +531,7 @@ const categoryProducts = category => catalog.filter(p => p.cat === category);
 export const collectionLabel = slug => sections.find(([key]) => key === slug)?.[1];
 
 function rail(title, products, href = '/shop#gear') {
-  return `<section class="campaign-rail" aria-label="${title}"><div class="product-grid">${products.map(card).join('')}</div>
+  return `<section class="campaign-rail" aria-label="${title}"><div class="section-heading rail-heading"><h2>${title}</h2><a class="text-link" href="${href}">View all ${arrow}</a></div><div class="product-grid">${products.map(card).join('')}</div>
     <div class="rail-footer"><a class="text-link" href="${href}">View all</a></div></section>`;
 }
 
@@ -566,7 +567,7 @@ function waterfrontRail() {
 
 export function home() {
   return `${campaign('Made of the Ocean.', homeSlides[0], '/shop#gear', 'h1')}
-  ${rail('Best Sellers', matchingProducts().slice(0, 4), sectionLink('best-sellers'))}
+  ${rail('Featured Gear', matchingProducts().slice(0, 4), sectionLink('best-sellers'))}
   ${campaign('Headwear', {src:'/images/headwear.jpg', alt:'Olive NBSS cap with an embroidered helm'}, sectionLink('hats'))}
   ${rail('Headwear', categoryProducts(4).slice(0, 4), sectionLink('hats'))}
   ${campaign('Outerwear', outerwearImage, sectionLink('outerwear'))}
@@ -602,7 +603,7 @@ export const gearBackdrop = imagePath(1934);
 export function shop(state = {}) {
   const {query = ''} = state;
   return `<section class="section shop-best-sellers">
-    <h1>Best Sellers</h1>
+    <h1>Featured Gear</h1>
     <div class="product-grid">${matchingProducts().slice(0, 4).map(card).join('')}</div>
   </section>
   <section class="shop-catalog" id="gear" aria-label="Apparel and accessories from New Bedford.">
@@ -621,7 +622,7 @@ export function shop(state = {}) {
       `<a href="${shopLink({collection:slug})}#gear" data-collection="${slug}">${label}</a>`).join('')}</nav></details>
       <label for="size-filter">In-stock size</label>
       <select id="size-filter"><option value="">Any size</option>${availableSizes().map(size => `<option value="${esc(size)}">${esc(size)}</option>`).join('')}</select>
-      <details open><summary>Search</summary><label class="shop-search">Search gear<input id="search" type="search" value="${esc(query)}"></label></details>
+      <label for="color-filter">Color</label><select id="color-filter"><option value="">Any color</option>${[...new Set(catalog.flatMap(p=>p.variants.map(v=>v.values[p.options.findIndex(colorOption)]).filter(Boolean)))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><label for="stock-filter">Availability</label><select id="stock-filter"><option value="">All products</option><option value="1">In stock</option></select><label for="max-filter">Maximum price ($)</label><input id="max-filter" type="number" min="0" step="1"><details open><summary>Search</summary><label class="shop-search">Search gear<input id="search" type="search" value="${esc(query)}"></label></details>
       <button type="button" class="button" data-close>View products</button><a class="text-link" href="/shop#gear">Clear</a>
     </div>`, 'left')}
     <div id="results">${results(state)}</div>
@@ -649,11 +650,11 @@ const searchTerms = value => value.toLowerCase()
   .replace(/\bsize\b/g, ' ')
   .replace(/[^a-z0-9]+/g, ' ').trim();
 
-export function matchingProducts({category = 0, collection = '', query = '', sort = 'featured', size = ''} = {}) {
+export function matchingProducts({category = 0, collection = '', query = '', sort = 'featured', size = '', color = '', stock = '', max = ''} = {}) {
   const words = searchTerms(query).split(/\s+/).filter(Boolean);
   const section = sections.find(([slug]) => slug === collection);
   const list = catalog.filter(p => p.cat !== 5 && (!category || p.cat === category) && (!section || section[2](p)) &&
-    (!size || p.variants.some(v => v.available && v.values[sizeIndex(p)] === size)) &&
+    (!(size || color || stock || max) || p.variants.some(v => (!size || (v.available && v.values[sizeIndex(p)] === size)) && (!color || colorKey(v.values[p.options.findIndex(colorOption)])===colorKey(color)) && (!stock || v.available) && (!max || v.price<=Number(max)))) &&
     words.every(word => searchTerms([p.name, cats[p.cat], ...p.variants.map(v => v.name)].join(' ')).includes(word)));
   if (sort === 'low') list.sort((a,b) => a.price - b.price);
   if (sort === 'high') list.sort((a,b) => b.price - a.price);
@@ -669,17 +670,19 @@ export function shopState(search) {
     collection: sections.find(([slug]) => slug === params.get('collection'))?.[0] || categoryCollections[category] || '',
     category: 0,
     query: params.get('q') || '',
+    color: params.get('color') || '', stock: params.get('stock')==='1'?'1':'', max: /^\d+(\.\d+)?$/.test(params.get('max')||'')?params.get('max'):'',
     size: availableSizes().find(size => size === params.get('size')) || '',
     sort: ['low','high','name'].includes(sort) ? sort : 'featured'
   };
 }
 
-export function shopLink({category, collection, query, sort, size}) {
+export function shopLink({category, collection, query, sort, size, color, stock, max}) {
   const params = new URLSearchParams();
   if (collection) params.set('collection', collection);
   if (category) params.set('category', category);
   if (query) params.set('q', query);
   if (size) params.set('size', size);
+  if(color)params.set('color',color);if(stock)params.set('stock',stock);if(max)params.set('max',max);
   if (sort && sort !== 'featured') params.set('sort', sort);
   return params.size ? `/shop?${params}` : '/shop';
 }
