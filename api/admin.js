@@ -1587,6 +1587,7 @@ const actions={
 };
 
 export default async function handler(req,res){
+  if(process.env.VERCEL_ENV==='preview')return res.status(403).json({error:'Staff administration is disabled on previews.'});
   res.setHeader(
     'Cache-Control',
     'private, no-store'
