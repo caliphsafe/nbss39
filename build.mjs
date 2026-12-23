@@ -15,6 +15,7 @@ if ((config.domain || config.token || process.env.VERCEL_ENV === 'production') &
   throw new Error('Set the Shopify store hostname and public Storefront API access token.');
 }
 const catalog = config.token ? await syncCatalog(config) : [];
+const preview = process.env.VERCEL_ENV === 'preview';
 if (config.token) console.log(`Synced ${catalog.length} NBSS products from Shopify.`);
 // Read-only admin connection check. An Admin API failure must not take the
 // public storefront offline; record only a safe diagnostic in the build log.
@@ -44,7 +45,7 @@ for (const file of ['tops.jpg', 'bottoms.jpg', 'headwear.jpg', 'outerwear.jpg', 
 for (const file of ['src.js', 'style.css', 'pages.js', 'commerce.js', 'shopify.js', 'photo-labels.js']) await cp(file, join(dist, file));
 await writeFile(join(dist, 'catalog.js'), `export default ${JSON.stringify(catalog)};\n`);
 
-await writeFile(join(dist, 'shopify-config.js'), `export default ${JSON.stringify(config.token ? config : null)};\n`);
+await writeFile(join(dist, 'shopify-config.js'), `export default ${JSON.stringify(config.token && !preview ? config : null)};\n`);
 const {shell, home, shop, searchPage, about, contact, supplies, product, gearBackdrop, homeSlides} = await import('./dist/pages.js');
 const template = await readFile('index.html', 'utf8');
 const encode = value => String(value).replace(/[&<>"']/g, char =>
@@ -118,6 +119,7 @@ for (const page of pages) {
     `<meta property="og:url" content="${url}">`,
     `<meta property="og:image" content="${encode(new URL(page.image || '/images/2021_03_nbss_2260.jpg', site).href)}">`
   ];
+  if(preview)metadata.push('<meta name="robots" content="noindex,nofollow">');
   if (page.schema) metadata.push(`<script type="application/ld+json">${JSON.stringify(page.schema).replace(/</g, '\\u003c')}</script>`);
   const output = join(dist, page.path === '/' ? 'index.html' : page.path.slice(1) + '.html');
   await mkdir(join(output, '..'), {recursive:true});
@@ -128,6 +130,6 @@ for (const page of pages) {
 await writeFile(join(dist, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n' +
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
   pages.map(page => `  <url><loc>${site + page.path}</loc></url>`).join('\n') + '\n</urlset>\n');
-await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/admin\nSitemap: ${site}/sitemap.xml\n`);
+await writeFile(join(dist, 'robots.txt'), preview ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/admin\nSitemap: ${site}/sitemap.xml\n`);
 console.log(`Built ${pages.length} pages in dist/`);
 
