@@ -14,8 +14,8 @@ if ((config.domain || config.token || process.env.VERCEL_ENV === 'production') &
       !config.token || /^shp/i.test(config.token))) {
   throw new Error('Set the Shopify store hostname and public Storefront API access token.');
 }
-const catalog = config.token ? await syncCatalog(config) : [];
 const preview = process.env.VERCEL_ENV === 'preview';
+const catalog = config.token ? await syncCatalog(config) : preview ? JSON.parse(await readFile('preview-catalog.json','utf8')) : [];
 if (config.token) console.log(`Synced ${catalog.length} NBSS products from Shopify.`);
 // Read-only admin connection check. An Admin API failure must not take the
 // public storefront offline; record only a safe diagnostic in the build log.
