@@ -1459,7 +1459,8 @@ document.addEventListener('click', event => {
         window.location.origin
       );
 
-      source.searchParams.set('width', '2000');
+      source.searchParams.delete('width');
+      source.searchParams.delete('height');
 
       image.src = source.href;
 
@@ -1555,15 +1556,8 @@ document.addEventListener('click', event => {
 
     });
 
-    zoom.addEventListener(
-      'click',
-      toggleZoom
-    );
-
-    image.addEventListener(
-      'click',
-      toggleZoom
-    );
+    zoom.hidden = true;
+    image.style.cursor = 'default';
 
     viewer.addEventListener('keydown', e => {
 
