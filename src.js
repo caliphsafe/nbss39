@@ -24,6 +24,7 @@ if (search) {
     search.value = state.query;
     sort.value = state.sort;
     size.value = state.size;
+    for(const key of ['color','stock','max'])document.querySelector('#'+key+'-filter').value=state[key];
     for (const link of categories) {
       const collection = link.dataset.collection;
       const active = collection === state.collection;
@@ -59,6 +60,7 @@ if (search) {
     history.pushState(null, '', shopLink({...shopState(location.search), size:size.value}) + '#gear');
     update();
   });
+  for(const key of ['color','stock','max'])document.querySelector('#'+key+'-filter').addEventListener('change',event=>{history.pushState(null,'',shopLink({...shopState(location.search),[key]:event.target.value})+'#gear');update();});
   window.addEventListener('popstate', update);
   update();
 }
@@ -103,10 +105,15 @@ const searchPage = document.querySelector('#store-search');
 if (searchPage) {
   const query = new URLSearchParams(location.search).get('q')?.trim() || '';
   searchPage.value = query;
-  if (query) {
-    const matches = matchingProducts({query});
+  const renderSearch=()=>{
+    const query=searchPage.value.trim();
+    const matches = query?matchingProducts({query}):[];
     document.querySelector('#search-page-results').innerHTML = matches.length
       ? `<p class="result-count">${matches.length} products</p><div class="product-grid">${matches.map(card).join('')}</div>`
-      : '<p class="result-count">No matching products. Try another search.</p>';
-  }
+      : query?'<p class="result-count">No matching products. Try another search.</p>':'';
+  };searchPage.addEventListener('input',renderSearch);renderSearch();
 }
+
+// Delegated controls also work on dynamically filtered product grids.
+document.addEventListener('click',event=>{const b=event.target.closest('[data-card-color]');if(b){const card=b.closest('.product-card');card.querySelector('.product-image img').src=b.dataset.cardSrc;const secondary=card.querySelector('.secondary-photo');if(secondary)secondary.src=b.dataset.cardSecondary;card.querySelectorAll('[data-card-color]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}for(const d of document.querySelectorAll('.desktop-nav details[open]'))if(!d.contains(event.target))d.open=false;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.desktop-nav details[open]').forEach(d=>d.open=false);});
