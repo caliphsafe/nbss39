@@ -391,7 +391,7 @@ export function galleryThumbs(photos) {
 
     counts[name] = (counts[name] || 0) + 1;
 
-    const label = totals[name] > 1
+    const label = name !== 'Detail' && totals[name] > 1
       ? name + ' ' + counts[name]
       : name;
 
@@ -1302,7 +1302,7 @@ export function product(p) {
                 <circle cx="18" cy="18" r="2"/>
               </svg>
 
-              <span>Free shipping on all orders</span>
+              <span>Shipping calculated at checkout</span>
 
             </div>
 
@@ -1368,7 +1368,7 @@ export function product(p) {
 
               <div class="product-accordion-content">
 
-                <p>Free shipping on all orders.</p>
+                <p>Shipping costs are calculated at checkout.</p>
 
                 <p>
                   For return eligibility and instructions,
